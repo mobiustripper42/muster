@@ -1685,7 +1685,8 @@ export class PostgresRepository implements Repository {
       // source, at an overlapping time (#615, #691). Exempts the MUSTER event at this exact
       // slot, which is the slot being claimed; a Xola event at the same clock time is a
       // foreign occupant and must still block. "HH:MM" text compared as minutes past
-      // midnight; a null duration means a full trip, never zero (see hull-busy.ts).
+      // midnight; a trip is measured by its hold minutes, else its trip time, else a full trip,
+      // never zero (`eventHoldMinutesSql`, the twin of `eventHoldMinutes` in hull-busy.ts).
       const overlap = await client.query(
         `select 1 from events
           where vessel_id = $1

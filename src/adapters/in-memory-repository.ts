@@ -767,8 +767,8 @@ export class InMemoryRepository implements Repository {
           slotIdentity(e.vesselId, e.date, e.time) === key,
       );
       if (cancelled) {
-        // **Overwrite price and duration UNCONDITIONALLY, including to absent.** Postgres writes
-        // `price = $5` / `duration_minutes = $6` from `?? null`, so a candidate with no duration
+        // **Overwrite price, duration and hold minutes UNCONDITIONALLY, including to absent.** Postgres
+        // writes `price = $5` / `duration_minutes = $6` / `hold_minutes = $7` from `?? null`, so a candidate with no duration
         // NULLS the resurrected row. Spreading only when defined — the obvious shape — instead
         // keeps the previous cancelled booking's duration, and `writeSlotBooking` genuinely omits
         // it whenever the offering carries no `tripLengthMinutes` (`write-booking.ts:117`). That

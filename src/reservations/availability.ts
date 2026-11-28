@@ -29,10 +29,10 @@ import { isBooked } from "../domain/entities.js";
 import { asId } from "../domain/ids.js";
 import type { EventId, OfferingId, VesselId } from "../domain/ids.js";
 import {
-  XOLA_TRIP_MINUTES,
   busyIntervalsFor,
   candidateHoldMinutes,
   candidateTripMinutes,
+  eventHoldMinutes,
   hullIsBusy,
   minutesOfDay,
   pendingIntervalsFor,
@@ -612,11 +612,17 @@ export function deriveVirtualAvailability(
         for (const time of schedule.departureTimes) {
           const materialized = eventBySlot.get(slotIdentity(vesselId, date, time));
           if (materialized) {
-            // An unbooked override still can't sail if another trip holds the hull over it.
+            // An unbooked override still can't sail if another trip holds the hull over it. Its
+            // own measure comes from the one function (issue #1238): the record's hold minutes,
+            // then its trip time — filled from the offering as it always was — then the standing 100.
+            const tripMinutes = materialized.durationMinutes ?? offering.tripLengthMinutes;
             const collides = hullIsBusy(
               hullBusyExcept(vesselId, date, String(materialized.id)),
               minutesOfDay(time),
-              materialized.durationMinutes ?? offering.tripLengthMinutes ?? XOLA_TRIP_MINUTES,
+              eventHoldMinutes({
+                ...(materialized.holdMinutes !== undefined ? { holdMinutes: materialized.holdMinutes } : {}),
+                ...(tripMinutes !== undefined ? { durationMinutes: tripMinutes } : {}),
+              }),
             );
             const booked = bookedEventIds.has(String(materialized.id));
             slots.push(

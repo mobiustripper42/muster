@@ -11,7 +11,7 @@ claims:
     target: "2.8.3"
   - kind: "file"
     target: "src/domain/entities.ts"
-    note: "Offering.holdMinutes, read nowhere in occupancy math"
+    note: "Event.holdMinutes, the booked trip's hold minutes"
 revisit_if: "turnaround has to vary by departure rather than be one figure for the offering"
 amends_spec:
   - section: "2.8"

@@ -13,6 +13,7 @@ import { asId } from "../domain/ids.js";
 import {
   XOLA_TRIP_MINUTES,
   busyIntervalsFor,
+  eventHoldMinutes,
   hullIsBusy,
   minutesOfDay,
 } from "./hull-busy.js";
@@ -83,6 +84,25 @@ describe("busyIntervalsFor", () => {
     // to prevent. Assume a full trip instead.
     const out = busyIntervalsFor([ev({ time: "13:30" })], V, DATE);
     expect(out).toEqual([{ start: 810, end: 810 + XOLA_TRIP_MINUTES }]);
+  });
+});
+
+/**
+ * How long a trip record holds its boat (issue #1238). The one place the order lives: the
+ * calendar, the checkout start, the phone booking and both last-moment writes measure a record
+ * through it, so its edge cases are tested here and only here.
+ */
+describe("eventHoldMinutes — how long a trip record holds its boat (issue #1238)", () => {
+  it("AC6: a record's own hold minutes, when it carries them", () => {
+    expect(eventHoldMinutes({ holdMinutes: 120, durationMinutes: 90 })).toBe(120);
+  });
+
+  it("AC6: no hold minutes — its trip time, which is every Xola import with a declared length", () => {
+    expect(eventHoldMinutes({ durationMinutes: 90 })).toBe(90);
+  });
+
+  it("AC6: neither — the standing XOLA_TRIP_MINUTES", () => {
+    expect(eventHoldMinutes({})).toBe(XOLA_TRIP_MINUTES);
   });
 });
 

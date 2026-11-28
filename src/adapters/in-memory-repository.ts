@@ -87,8 +87,8 @@ import {
 import { slotIdentity } from "../reservations/availability.js";
 import { isLivePending } from "../reservations/pending.js";
 import {
-  XOLA_TRIP_MINUTES,
   busyIntervalsFor,
+  eventHoldMinutes,
   hullIsBusy,
   minutesOfDay,
   pendingIntervalsFor,
@@ -735,7 +735,7 @@ export class InMemoryRepository implements Repository {
       hullIsBusy(
         [...busy, ...pending],
         minutesOfDay(event.time),
-        event.durationMinutes ?? XOLA_TRIP_MINUTES,
+        eventHoldMinutes(event),
       )
     ) {
       return { result: "lost" };
@@ -781,8 +781,10 @@ export class InMemoryRepository implements Repository {
         };
         delete revived.price;
         delete revived.durationMinutes;
+        delete revived.holdMinutes;
         if (event.price !== undefined) revived.price = event.price;
         if (event.durationMinutes !== undefined) revived.durationMinutes = event.durationMinutes;
+        if (event.holdMinutes !== undefined) revived.holdMinutes = event.holdMinutes;
         this.#events.set(revived.id, revived);
         existing = revived;
       } else {

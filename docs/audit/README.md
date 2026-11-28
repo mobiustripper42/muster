@@ -95,7 +95,7 @@ Lower value, still open:
 
 What happens in normal use and can lose money or put the wrong person on a boat. Everything else is in the ledger, mostly `after release`. Rows are proposals unless marked otherwise.
 
-- **Feb 1, normal use, money:** money F1 (a booking blocks its boat for too short a time), operator OR-2 and OR-3 (the pay link takes money for a blocked boat or a sailed trip), operator OR-5 (a dispute with no deadline on it).
+- **Feb 1, normal use, money:** money F1 (a booking blocks its boat for too short a time; fixed, issue #1238), operator OR-2 and OR-3 (the pay link takes money for a blocked boat or a sailed trip), operator OR-5 (a dispute with no deadline on it).
 - **Feb 1, needs a failure, money:** patterns 1 and 2. One build each.
 - **May 1, normal use, crew pay:** operator OR-21 and payroll F16 and F18. Payroll F1 is issue #1222.
 - **May 1, normal use, legal crewing (pattern 5):** crewing S1-1, S1-2, S1-3 and S1-5. Trips that go uncrewed with nobody told: crewing S2-3, S2-9 and S2-10. One more reads the same way but rests on an earlier ruling, so it stays out until the operator revisits it: crewing S2-2 (DEC-062).
@@ -173,7 +173,7 @@ Statuses are `open` unless a row says otherwise. A "same finding as" or "overlap
 
 | ID | Sev | Finding | When | Status |
 |---|---|---|---|---|
-| F1 | S1 | A booked trip blocks its hull for its trip time, not its hold minutes | Feb 1 | issue #1238 — confirmed real (operator, 2026-11-03) |
+| F1 | S1 | A booked trip blocks its hull for its trip time, not its hold minutes | Feb 1 | fixed — issue #1238: a booked trip's record carries the booking's hold minutes, and the calendar, a phone booking and the last check when a payment lands measure it by them; a Xola import has none and keeps its trip length (operator, 2026-11-28) |
 | F2 | S1 | A superseded PaymentIntent that succeeds late is a second payment and tip; no refund, nobody told | Feb 1 | issue #1279 (was #1237) — confirmed real (operator, 2026-11-03); **ruled (operator, 2026-11-27) and built in issue #1279:** a second payment on a paid booking is recorded with no second tip, every admin is texted the customer and the amount, and a person refunds it from the booking (DEC-206) |
 | F3 | S1 | The reconciler is not built; `docs/PROJECT_PLAN.md` marks it shipped | Feb 1 | issue #1236 — confirmed real (operator, 2026-11-03); **built in build 2 (issue #1236):** each timed-out public checkout with a payment started is asked about once, booked through the one confirm if paid, and an admin is texted if Muster cannot tell 2 hours past the window |
 | F4 | S2 | A failed confirmation send keeps the claim; the customer is booked, charged and never told | Feb 1 | issue #1239 |
@@ -583,7 +583,7 @@ Added by issue #1230. The report has 15 criteria short of `BUILT`; criterion 24 
 
 | ID | Sev | Finding | When | Status |
 |---|---|---|---|---|
-| C4 | S1 | A booked rival still blocks its hull by trip time (`src/reservations/write-booking.ts:147`, `src/reservations/hull-busy.ts:93`); pending rivals are measured by hold minutes now | Feb 1 | duplicate of money F1 |
+| C4 | S1 | A booked rival still blocks its hull by trip time (`src/reservations/write-booking.ts:147`, `src/reservations/hull-busy.ts:93`); pending rivals are measured by hold minutes now | Feb 1 | duplicate of money F1; fixed with it (issue #1238) |
 | C5 | S3 | `docs/SPEC.md:1633` says the step-3 refusals run holding the hull lock; the grid, season, departed and cutoff checks run before it (`src/reservations/claim.ts:316-354`) | after release | duplicate of operator OR-16 |
 | C7 | S4 | No test asserts that an abandoned checkout sends nothing; the Event, customer and booking-code halves are tested | after release | open — proposed; no behaviour, nobody, small; agent-checked on `main` at `c280379`: The abandoned-checkout test names no message but never checks that nothing was sent; it asserts only no Event, customer or booking code. src/reservations/create-departure-payment-intent.test.ts:1133-1153. |
 | C12 | S1 | A superseded payment that succeeds late resolves to its row and is never refunded | Feb 1 | duplicate of money F2 — closed with it (issue #1279) |

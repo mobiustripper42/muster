@@ -522,6 +522,37 @@ describe("deriveVirtualAvailability — a pending row occupies the hull (14.4, S
   });
 });
 
+describe("deriveVirtualAvailability — a paid trip holds its boat for its hold minutes (issue #1238)", () => {
+  // One boat, one Saturday, a 100-minute trip with 120 hold minutes. Ann paid for 13:30, so her
+  // trip record holds the boat until 15:30: 15:15 is inside its turnaround, 15:30 is not.
+  const trip = offering({
+    tripLengthMinutes: 100,
+    holdMinutes: 120,
+    schedule: { seasonStart: "2026-06-01", seasonEnd: "2026-08-31", weekdays: [5], departureTimes: ["13:30", "15:15", "15:30"] },
+  });
+  const ANN = String(eventIdForSlot(V, "2026-07-04", "13:30"));
+  /** The day after Ann's 13:30 is paid for, with her trip record shaped by `annsTrip`. */
+  const dayAfterAnnPaid = (annsTrip: Partial<Event>) =>
+    deriveVirtualAvailability({
+      ...base,
+      offerings: [trip],
+      events: [ev(ANN, { date: "2026-07-04", time: "13:30", ...annsTrip })],
+      reservations: [res("r-ann", ANN)],
+    });
+  const at = (out: ReturnType<typeof deriveVirtualAvailability>, time: string) => out.find((s) => s.time === time)!;
+
+  it("AC2: 15:15 is not available after a paid 13:30 carrying 120 hold minutes; 15:30 is", () => {
+    const out = dayAfterAnnPaid({ holdMinutes: 120, durationMinutes: 100 });
+    expect(at(out, "15:15").status).toBe("unavailable");
+    expect(at(out, "15:30").status).toBe("available");
+  });
+
+  it("AC6: a trip record with no hold minutes is measured by its trip time — 15:15 stays available", () => {
+    const out = dayAfterAnnPaid({ durationMinutes: 100 });
+    expect(at(out, "15:15").status).toBe("available");
+  });
+});
+
 describe("deriveVirtualAvailability — price resolution (first match wins)", () => {
   const one = (over: Partial<Offering>) =>
     deriveVirtualAvailability({

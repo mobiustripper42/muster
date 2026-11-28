@@ -48,6 +48,16 @@ import { isLivePending } from "./pending.js";
  */
 export const XOLA_TRIP_MINUTES = 100;
 
+/**
+ * How long a trip record holds its boat (issue #1238, DEC-161): its own hold minutes, else its
+ * trip time, else the standing 100. A Muster trip carries hold minutes from its booking; a Xola
+ * import has none and keeps its trip length. Every reader of "is this boat free" measures a trip
+ * record with this one function, and `eventHoldMinutesSql` in the Postgres adapter is its twin.
+ */
+export function eventHoldMinutes(e: Pick<Event, "holdMinutes" | "durationMinutes">): number {
+  return e.holdMinutes ?? e.durationMinutes ?? XOLA_TRIP_MINUTES;
+}
+
 /** A half-open busy window in minutes past midnight, vessel-local: `[start, end)`. */
 export interface BusyInterval {
   start: number;
@@ -88,9 +98,9 @@ export function busyIntervalsFor(
       out.push(WHOLE_DAY);
       continue;
     }
-    // Absent duration ⇒ assume a full trip, never zero. A zero-length window would make an
-    // existing booking invisible to this check, which is the exact failure being closed.
-    out.push({ start, end: start + (e.durationMinutes ?? XOLA_TRIP_MINUTES) });
+    // Absent hold minutes and duration ⇒ assume a full trip, never zero. A zero-length window
+    // would make an existing booking invisible to this check, which is the exact failure being closed.
+    out.push({ start, end: start + eventHoldMinutes(e) });
   }
   return out;
 }

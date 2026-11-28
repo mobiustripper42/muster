@@ -112,7 +112,7 @@ import {
 import { BOOKING_CUTOFF_KEY, parseBookingCutoffHours } from "../reservations/booking-cutoff.js";
 import type { CanonicalPhone } from "../customers/identity.js";
 import { CONTACT_PHONE_KEY, parseContactPhone } from "../reservations/contact-phone.js";
-import { XOLA_TRIP_MINUTES, minutesOfDay } from "../reservations/hull-busy.js";
+import { XOLA_TRIP_MINUTES, eventHoldMinutes, minutesOfDay } from "../reservations/hull-busy.js";
 import type { ConfirmPatch } from "../reservations/write-booking.js";
 import type { FailureWindow, Repository, ShiftChangeRow } from "../ports/repository.js";
 import type { GuestId, WaiverTemplateId } from "../domain/ids.js";
@@ -267,6 +267,7 @@ const toEvent = (r: any): Event => ({
   ...opt("dock", r.dock),
   ...opt("price", r.price),
   ...opt("durationMinutes", r.duration_minutes),
+  ...opt("holdMinutes", r.hold_minutes),
 });
 
 const toOffering = (r: any): Offering => ({
@@ -452,6 +453,15 @@ function reservationValues(r: Reservation, eventId: EventId | null = r.eventId):
 /** `$1,$2,…,$n`. */
 function placeholders(n: number): string {
   return Array.from({ length: n }, (_, i) => `$${i + 1}`).join(",");
+}
+
+/**
+ * The SQL twin of `eventHoldMinutes`: how long an `events` row holds its boat — its hold minutes,
+ * else its trip time, else the standing length in `standingParam` (issue #1238). Both event
+ * overlap checks build their measure from it, so the order is written once in SQL.
+ */
+function eventHoldMinutesSql(standingParam: string): string {
+  return `coalesce(hold_minutes, duration_minutes, ${standingParam}::int)`;
 }
 
 /**
@@ -1252,11 +1262,12 @@ export class PostgresRepository implements Repository {
   // ── Events ─────────────────────────────────────────────────────────────────
   async saveEvent(e: Event): Promise<void> {
     await this.#pool.query(
-      `insert into events(id, vessel_id, date, time, capacity, status, dock, source, price, duration_minutes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      `insert into events(id, vessel_id, date, time, capacity, status, dock, source, price, duration_minutes, hold_minutes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        on conflict (id) do update set vessel_id=excluded.vessel_id, date=excluded.date,
          time=excluded.time, capacity=excluded.capacity, status=excluded.status, dock=excluded.dock,
-         source=excluded.source, price=excluded.price, duration_minutes=excluded.duration_minutes`,
-      [e.id, e.vesselId, e.date, e.time, e.capacity, e.status, e.dock ?? null, e.source, e.price ?? null, e.durationMinutes ?? null],
+         source=excluded.source, price=excluded.price, duration_minutes=excluded.duration_minutes,
+         hold_minutes=excluded.hold_minutes`,
+      [e.id, e.vesselId, e.date, e.time, e.capacity, e.status, e.dock ?? null, e.source, e.price ?? null, e.durationMinutes ?? null, e.holdMinutes ?? null],
     );
   }
   async getEvent(id: EventId): Promise<Event | null> {
@@ -1684,19 +1695,20 @@ export class PostgresRepository implements Repository {
             and (split_part(time, ':', 1)::int * 60 + split_part(time, ':', 2)::int)
                   < $4::int + $5::int
             and (split_part(time, ':', 1)::int * 60 + split_part(time, ':', 2)::int
-                  + coalesce(duration_minutes, $6::int)) > $4::int
+                  + ${eventHoldMinutesSql("$6")}) > $4::int
           limit 1`,
         // $5 is the NEW booking's length; $6 is the standing length an EXISTING untimed row is
         // measured at. They are different numbers and coalescing against $5 was a bug: a short
         // new charter would shrink an untimed 100-minute trip beside it and open a gap that is
         // not there. `busyIntervalsFor` always measures an existing untimed row at
-        // XOLA_TRIP_MINUTES, and this predicate is the backstop for that same read.
+        // XOLA_TRIP_MINUTES, and this predicate is the backstop for that same read. The new
+        // booking is measured by its own hold minutes too (`eventHoldMinutes`, issue #1238).
         [
           event.vesselId,
           event.date,
           event.time,
           minutesOfDay(event.time),
-          event.durationMinutes ?? XOLA_TRIP_MINUTES,
+          eventHoldMinutes(event),
           XOLA_TRIP_MINUTES,
         ],
       );
@@ -1713,7 +1725,7 @@ export class PostgresRepository implements Repository {
           event.vesselId,
           event.date,
           minutesOfDay(event.time),
-          event.durationMinutes ?? XOLA_TRIP_MINUTES,
+          eventHoldMinutes(event),
           pendingLiveSince,
           String(reservationId),
           row.holderToken ?? null,
@@ -1724,8 +1736,8 @@ export class PostgresRepository implements Repository {
         return { result: "lost" }; // somebody is paying for this boat over this departure
       }
       await client.query(
-        `insert into events (id, vessel_id, date, time, capacity, status, source, price, dock, duration_minutes)
-         values ($1,$2,$3,$4,$5,$6,'muster',$7,$8,$9)
+        `insert into events (id, vessel_id, date, time, capacity, status, source, price, dock, duration_minutes, hold_minutes)
+         values ($1,$2,$3,$4,$5,$6,'muster',$7,$8,$9,$10)
          on conflict do nothing`,
         [
           event.id,
@@ -1737,6 +1749,7 @@ export class PostgresRepository implements Repository {
           event.price ?? null,
           event.dock ?? null,
           event.durationMinutes ?? null,
+          event.holdMinutes ?? null,
         ],
       );
       // RESURRECT a cancelled slot (#616). `events_muster_slot_identity` is
@@ -1761,7 +1774,8 @@ export class PostgresRepository implements Repository {
       // concurrent booking overwrite the winner's frozen price.
       await client.query(
         `update events
-            set status = 'scheduled', capacity = $4, price = $5, duration_minutes = $6
+            set status = 'scheduled', capacity = $4, price = $5, duration_minutes = $6,
+                hold_minutes = $7
           where vessel_id=$1 and date=$2 and time=$3
             and source='muster' and status='cancelled'`,
         [
@@ -1771,6 +1785,7 @@ export class PostgresRepository implements Repository {
           event.capacity,
           event.price ?? null,
           event.durationMinutes ?? null,
+          event.holdMinutes ?? null,
         ],
       );
       const slot = await client.query(
@@ -1859,7 +1874,7 @@ export class PostgresRepository implements Repository {
             and (split_part(time, ':', 1)::int * 60 + split_part(time, ':', 2)::int)
                   < $3::int + $4::int
             and (split_part(time, ':', 1)::int * 60 + split_part(time, ':', 2)::int
-                  + coalesce(duration_minutes, $5::int)) > $3::int
+                  + ${eventHoldMinutesSql("$5")}) > $3::int
           limit 1`,
         [vesselId, date, start, holdMinutes, XOLA_TRIP_MINUTES],
       );

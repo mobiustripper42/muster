@@ -14,12 +14,16 @@ before stop 1 the Lead opens its approved mockups (where they live is in `.claud
 and the built screens it changes, and the Summary and the poker estimate are drafted from them, not from
 the code alone. Walk it in stops, one per reply, and wait for the operator's answer at each:
   1. Summary and Job, together
-  2. Acceptance criteria
-  3. Interfaces — the [Lead] calls first, each a plain sentence: what changes and why, no file
+  2. Acceptance criteria — each criterion leads with one plain sentence for the operator, and the
+     precise version follows for the agents. A criterion that can't be said plainly isn't ready.
+     Stop 2 isn't final until stop 3 is ruled on: its lines decide which criteria survive.
+  3. Rarity, risk and burden — the four summary lines first; the per-case lines follow, for
+     reference.
+  4. Interfaces — the [Lead] calls first, each a plain sentence: what changes and why, no file
      names. The file and signature lists follow, for reference; the operator reads the calls and
      skims the lists.
-  4. Screen and Wording
-  5. Seeds, Out of scope, Decisions and Open questions, together — they are usually short.
+  5. Screen and Wording
+  6. Seeds, Out of scope, Decisions and Open questions, together — they are usually short.
 [you] and [code] lines only if asked. At each stop the operator discusses it or approves it
 before the next goes out. Any word of approval is "Approved" — "next", "okay", "sounds good",
 "yes" — and moves to the next stop without asking whether it was one. The finished spec goes into
@@ -42,7 +46,9 @@ Every line in the sections below carries its source:
 <!-- One line. What changes for whom. -->
 
 ## Acceptance criteria
-<!-- Numbered. One behavior each. Tests will name these ids. Mark a criterion only a person can
+<!-- Numbered. One behavior each. Tests will name these ids. Each one opens with a plain sentence
+     the operator can read without the code, then the precise given/when/then for the agents; a
+     criterion that can't be put in one plain sentence isn't ready. Mark a criterion only a person can
      check — on a device, by eye — with `(by hand)`: it gets no test and is checked at the
      hand-back.
      A criterion names behaviour — which branch, which value, which count, which email to whom —
@@ -51,9 +57,52 @@ Every line in the sections below carries its source:
      value (a date, an amount, a count) that reaches the page. Never "shows <a heading>". A branch
      that changes only how the screen reads names the catalog key each state shows. An email is
      named by its recipient, its count, its template and the values it carries, never its subject. -->
-- **AC1** — given …, when …, then …
+- **AC1** — <plain sentence>. Given …, when …, then …
 - **AC2** — …
-- **AC3** — (by hand) on the phone, …
+- **AC3** — (by hand) <plain sentence>. On the phone, …
+
+## Rarity, risk and burden
+<!-- Every case off the job's ordinary path — a guard, a fallback, an error, an uncommon input —
+     whether the criteria handle it or leave it out, and what this change breaks elsewhere: a
+     shared style, a caller, a screen it was never aimed at. One line can cover several criteria.
+
+     Summary first, four lines; the operator rules on these:
+     - **Code:** the cases being coded, with their AC ids.
+     - **Fallback:** the other cases, and what catches each kind.
+     - **Criteria this changes:** which ACs drop or shrink. A fallback that would overturn a
+       decision record is named here with its DEC, to be settled as a decision, not by dropping a
+       criterion.
+     - **Not written down yet:** any fallback with no written home, and where it should go.
+
+     Then one line per case, for reference:
+     - **<case>** (AC ids, if any): cause <what fails, at which moment>; rarity <how often, or
+       guess>; risk <what, for whom, repairable or not>; burden <+N points>, <normal path or off
+       it>. Then → AC<n>, or → fallback: <who or what catches it, and where that's written>;
+       revisit <when it would be worth coding>.
+
+     The rules:
+     - Each case names its cause: what fails, at which moment. No cause means it isn't a case.
+     - Rarity: real data where it exists — the payment provider, the database, logs — otherwise
+       ask the operator, otherwise mark it "guess". Risk: what goes wrong, for whom, and whether a
+       person can repair it afterwards. Burden: points to build and test, upkeep, and whether it
+       runs on the normal path — there every user carries it every time; off it, the code rarely
+       runs and is likely stale on the day it does. Removing working code is a burden too.
+     - Each case ends in → AC<n> or a fallback that names who or what catches it and where that's
+       written down. The default is the fallback: code a case when its risk can't be repaired
+       afterwards, or when it's common enough that the fallback would become somebody's routine.
+       A case whose code runs on the normal path needs the strongest answer. "Ignore it" is not a
+       fallback.
+     - The project's `## Never silently` rules, in `.claude/CLAUDE-context.md`, apply before a case
+       is weighed: a case one of them covers takes the fallback the rule names, without debate. A
+       context file with no such section reads as "None yet".
+     - Each fallback has a revisit line: what would make it worth coding, such as "more than 2 in
+       a quarter". Before launch every rarity is a guess, so the revisit line is the only
+       correction.
+     - A case gets a line only when someone could reasonably argue for the other decision. The
+       rest go in one closing line, "Also considered: …", by name only.
+
+     With no uncommon cases and nothing broken elsewhere, write "None" and the reason in one
+     line. -->
 
 ## Interfaces
 <!-- Exact, from the code — not from memory. The test-writer builds against this list.

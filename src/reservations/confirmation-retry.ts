@@ -39,15 +39,17 @@ export async function retryFailedConfirmations(
   const counts = { sent: 0, failed: 0, alerted: 0, errors: 0 };
   for (const row of await deps.repo.listConfirmationsToRetry()) {
     try {
-      const told = await tellCustomerOnce(deps, row);
-      if (told === "told") counts.sent += 1;
-      else if (told === "failed") {
+      const outcome = await tellCustomerOnce(deps, row);
+      if (outcome === "told") counts.sent += 1;
+      else if (outcome === "failed") {
         const giveUpAt = Date.parse(row.confirmationFailedAt!) + CONFIRMATION_RETRY_FOR_MS;
         if (Date.parse(deps.now()) < giveUpAt) {
           counts.failed += 1;
         } else {
           // The text goes before the clear: if the clear throws, the text may go again next run,
-          // and a repeated text costs less than a missed one.
+          // and a repeated text costs less than a missed one. That is all the order protects. The
+          // alert lane never throws, so when the text itself cannot go (the text provider is still
+          // down) its console line is the only trace and the booking is cleared all the same.
           await deps.alertPaidButUnbooked(confirmationNotSentAlertText(row), bookingPanePath(row.id));
           await deps.repo.clearConfirmationFailed(row.id);
           counts.alerted += 1;

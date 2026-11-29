@@ -344,6 +344,10 @@ export interface Repository {
    * OTHER active Muster reservation holds that slot (the whole-boat mutex), setting the row's
    * `status='booked'`, `event_id`, and the `patch` (`updatedAt`, `customerId`, `extrasCents`).
    *
+   * Every trip record is measured by `eventHoldMinutes` — its `holdMinutes`, else its trip time,
+   * else the standing 100 (issue #1238) — and so is the booking's own candidate `event`; a
+   * resurrected cancelled slot takes the new candidate's `holdMinutes`, or none.
+   *
    * `event.id` MUST be the deterministic `eventIdForSlot`; `reservation.eventId` on the returned
    * row is reconciled to the actual materialized event id (a pre-existing override wins).
    * `pendingLiveSince` is the caller's clock, `pendingLiveSince(asOf)`: rows reserved at or
@@ -364,7 +368,9 @@ export interface Repository {
   /**
    * The pending write (14.4, SPEC §2.8.3–2.8.4): check and insert under ONE hull-day lock. The
    * row is written iff no scheduled Event and no LIVE pending row on the same hull-day overlaps
-   * `[time, time + holdMinutes)`. The rival pending row is measured by ITS frozen `holdMinutes`;
+   * `[time, time + holdMinutes)`. A rival Event is measured by `eventHoldMinutes` (its
+   * `holdMinutes`, else its trip time, else 100, issue #1238); the rival pending row is measured
+   * by ITS frozen `holdMinutes`;
    * the candidate by its own. A live row with the same non-empty `holderToken` is the asker's
    * earlier attempt and is not counted. `pendingLiveSince` as above. No Event is created — the
    * row names the slot (§2.8.2). `reservation.status` must be `pending`.

@@ -1747,6 +1747,115 @@ export function runRepositoryContract(
       expect(res.result === "won" && res.reservation.source).toBe("muster");
     });
 
+    // ── A paid trip holds its boat for its hold minutes (issue #1238) ─────────────────────
+    // The example: a 100-minute trip with 120 hold minutes. A trip record at 13:30 holds the boat
+    // until 15:30, so 15:15 is inside its turnaround and 15:30 is the first free start.
+    /** The Muster trip record a booking at this time materializes (the candidate). */
+    const slotAt = (time: string, over: Partial<Event> = {}): Event =>
+      event({ id: eventIdForSlot(VESSEL, "2026-07-01", time), source: "muster", time, ...over });
+    /** A scheduled trip record another booking already holds the hull with. */
+    const rivalTrip = (time: string, over: Partial<Event> = {}): Event =>
+      event({ id: asId<"EventId">(`evt-rival-${time.replace(":", "")}`), source: "muster", time, ...over });
+    async function saveBookedRival(trip: Event): Promise<void> {
+      await repo.saveEvent(trip);
+      await repo.saveReservation(
+        reservation({ id: rid(`resv-${String(trip.id)}`), eventId: trip.id, source: "muster", status: "booked" }),
+      );
+    }
+    /** Ann's payment window ran out before her payment landed. */
+    const LAPSED = "2026-06-01T11:00:00.000Z";
+
+    it("AC1: events: holdMinutes round-trips beside durationMinutes, and stays omitted when absent", async () => {
+      await repo.saveEvent(event({ source: "muster", durationMinutes: 100 }));
+      expect("holdMinutes" in (await repo.getEvent(EVENT))!).toBe(false); // omitted, not undefined
+      const held = event({ source: "muster", durationMinutes: 100, holdMinutes: 120 });
+      await repo.saveEvent(held);
+      expect(await repo.getEvent(EVENT)).toEqual(held);
+    });
+
+    it("AC1: bookPendingIfHullFree materializes the Event with the candidate's holdMinutes", async () => {
+      const res = await confirm(pendingRow(), slotEvent({ durationMinutes: 100, holdMinutes: 120 }));
+      expect(res.result).toBe("won");
+      const got = (await repo.getEvent(SLOT_ID))!;
+      expect(got.holdMinutes).toBe(120);
+      expect(got.durationMinutes).toBe(100);
+    });
+
+    it("AC1: a reused cancelled Muster event takes the NEW candidate's holdMinutes", async () => {
+      await repo.saveEvent(slotEvent({ status: "cancelled", durationMinutes: 90, holdMinutes: 90 }));
+      const res = await confirm(pendingRow(), slotEvent({ durationMinutes: 100, holdMinutes: 120 }));
+      expect(res.result).toBe("won");
+      expect((await repo.getEvent(SLOT_ID))?.holdMinutes).toBe(120);
+    });
+
+    it("AC1: a reused cancelled Muster event has no holdMinutes when the candidate has none", async () => {
+      await repo.saveEvent(slotEvent({ status: "cancelled", durationMinutes: 90, holdMinutes: 90 }));
+      const res = await confirm(pendingRow(), slotEvent({ durationMinutes: 100 }));
+      expect(res.result).toBe("won");
+      const got = (await repo.getEvent(SLOT_ID))!;
+      expect(got.status).toBe("scheduled");
+      expect(got.holdMinutes).toBeUndefined();
+    });
+
+    it("AC4: savePendingIfHullFree refuses 15:15 inside a scheduled 13:30 trip's hold minutes", async () => {
+      await saveBookedRival(rivalTrip("13:30", { durationMinutes: 100, holdMinutes: 120 }));
+      const res = await repo.savePendingIfHullFree(pendingRow({ time: "15:15" }), SINCE);
+      expect(res.result).toBe("lost");
+      expect(await repo.getReservation(rid("pend-1"))).toBeNull();
+    });
+
+    it("AC4: savePendingIfHullFree writes 15:30, where that trip's hold minutes end", async () => {
+      await saveBookedRival(rivalTrip("13:30", { durationMinutes: 100, holdMinutes: 120 }));
+      const res = await repo.savePendingIfHullFree(pendingRow({ time: "15:30" }), SINCE);
+      expect(res.result).toBe("won");
+    });
+
+    it("AC6: savePendingIfHullFree measures a trip record with no hold minutes by its trip time — 15:15 is written", async () => {
+      await saveBookedRival(rivalTrip("13:30", { durationMinutes: 100 }));
+      const res = await repo.savePendingIfHullFree(pendingRow({ time: "15:15" }), SINCE);
+      expect(res.result).toBe("won");
+    });
+
+    it("AC5: bookPendingIfHullFree measures the booking by its OWN hold minutes — a late 13:30 loses to a 15:15 trip", async () => {
+      await saveBookedRival(rivalTrip("15:15", { durationMinutes: 100, holdMinutes: 120 }));
+      const res = await confirm(
+        pendingRow({ time: "13:30", reservedAt: LAPSED }),
+        slotAt("13:30", { durationMinutes: 100, holdMinutes: 120 }),
+      );
+      expect(res.result).toBe("lost");
+      expect((await repo.getReservation(rid("pend-1")))!.status).toBe("pending");
+      expect(await repo.getEvent(slotAt("13:30").id)).toBeNull();
+    });
+
+    it("AC5: bookPendingIfHullFree — a late 13:30 loses to a rival's live pending row at 15:15", async () => {
+      await repo.saveReservation(pendingRow({ id: rid("pend-rival"), time: "15:15", holdMinutes: 120 }));
+      const res = await confirm(
+        pendingRow({ time: "13:30", reservedAt: LAPSED }),
+        slotAt("13:30", { durationMinutes: 100, holdMinutes: 120 }),
+      );
+      expect(res.result).toBe("lost");
+      expect((await repo.getReservation(rid("pend-1")))!.status).toBe("pending");
+      expect(await repo.getEvent(slotAt("13:30").id)).toBeNull();
+    });
+
+    it("AC5: bookPendingIfHullFree — a late 13:30 wins when the rival starts at 15:30", async () => {
+      await saveBookedRival(rivalTrip("15:30", { durationMinutes: 100, holdMinutes: 120 }));
+      const res = await confirm(
+        pendingRow({ time: "13:30", reservedAt: LAPSED }),
+        slotAt("13:30", { durationMinutes: 100, holdMinutes: 120 }),
+      );
+      expect(res.result).toBe("won");
+    });
+
+    it("AC5: bookPendingIfHullFree measures the RIVAL by its hold minutes — a 15:15 loses to a 13:30 trip", async () => {
+      await saveBookedRival(rivalTrip("13:30", { durationMinutes: 100, holdMinutes: 120 }));
+      const res = await confirm(
+        pendingRow({ time: "15:15" }),
+        slotAt("15:15", { durationMinutes: 100, holdMinutes: 120 }),
+      );
+      expect(res.result).toBe("lost");
+    });
+
     // ── cancelPendingIfUnpaid — the operator ends an unpaid phone booking (16.1) ──────────
     // DEC-163: an operator's booking never lapses, so only a person ends it. A GUARDED write, not
     // `saveReservation`: the customer may pay while the operator is pressing cancel, and a

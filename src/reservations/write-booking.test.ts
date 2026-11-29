@@ -13,7 +13,7 @@ import { InMemoryRepository } from "../adapters/in-memory-repository.js";
 import type { Offering, Reservation } from "../domain/entities.js";
 import { asId } from "../domain/ids.js";
 import { eventIdForSlot } from "./availability.js";
-import { confirmPendingRow } from "./write-booking.js";
+import { confirmCompedRow, confirmPendingRow } from "./write-booking.js";
 
 const NOW = () => "2026-07-01T12:00:00.000Z";
 const V = asId<"VesselId">("vessel-brew-2");
@@ -172,5 +172,76 @@ describe("confirmPendingRow — the pending row becomes the booking (§2.8.6)", 
     // Carrying the cancelled row (issue #1279): the admin text names its customer.
     expect(r).toEqual({ outcome: "unconfirmable", reason: "not_pending", reservation: cancelled });
     expect((await repo.getReservation(PEND))!.status).toBe("cancelled");
+  });
+});
+
+/**
+ * A paid trip holds its boat for its hold minutes (issue #1238). The example: a 100-minute trip
+ * with 120 hold minutes, so a 13:30 booking holds the boat until 15:30.
+ */
+describe("confirm — the trip record carries the booking's hold minutes (issue #1238)", () => {
+  const ANN_SLOT = eventIdForSlot(V, "2026-07-04", "13:30");
+  const ann = (over: Partial<Reservation> = {}) =>
+    pendingRow({ time: "13:30", holdMinutes: 120, tripMinutes: 100, ...over });
+
+  it("AC1: a payment gives the trip record the row's hold minutes beside its unchanged trip time", async () => {
+    const repo = await world(ann());
+
+    expect((await confirm(repo)).outcome).toBe("booked");
+
+    const ev = (await repo.getEvent(ANN_SLOT))!;
+    expect(ev.holdMinutes).toBe(120);
+    expect(ev.durationMinutes).toBe(100);
+  });
+
+  it("AC1: the row's hold minutes, not the offering's — an edit after the row was written changes nothing", async () => {
+    const repo = await world(ann());
+    await repo.saveOffering(offering({ holdMinutes: 60 }));
+
+    expect((await confirm(repo)).outcome).toBe("booked");
+
+    expect((await repo.getEvent(ANN_SLOT))?.holdMinutes).toBe(120);
+  });
+
+  it("AC1: a comp booked through confirmCompedRow carries them the same way", async () => {
+    const comp = ann({
+      source: "admin",
+      paymentIntentIds: [],
+      invoice: { ...pendingRow().invoice!, discountCents: 49900 + 5000, totalCents: 0, amountDueNowCents: 0 },
+    });
+    const repo = await world(comp);
+
+    expect((await confirmCompedRow(repo, PEND, NOW)).outcome).toBe("booked");
+
+    const ev = (await repo.getEvent(ANN_SLOT))!;
+    expect(ev.holdMinutes).toBe(120);
+    expect(ev.durationMinutes).toBe(100);
+  });
+
+  it("AC5: Ann's late payment loses to the 15:15 sold after her window ran out", async () => {
+    // Her window lapsed an hour before `NOW`; meanwhile someone bought 15:15 on the same boat.
+    const repo = await world(ann({ reservedAt: "2026-07-01T11:00:00.000Z" }));
+    const rival = eventIdForSlot(V, "2026-07-04", "15:15");
+    await repo.saveEvent({
+      id: rival,
+      vesselId: V,
+      date: "2026-07-04",
+      time: "15:15",
+      capacity: 12,
+      status: "scheduled",
+      source: "muster",
+      durationMinutes: 100,
+      holdMinutes: 120,
+    });
+    await repo.saveReservation({
+      id: asId<"ReservationId">("resv-rival"),
+      eventId: rival,
+      source: "muster",
+      status: "booked",
+      customerName: "Ben",
+      partySize: 2,
+    });
+
+    expect((await confirm(repo)).outcome).toBe("lost");
   });
 });

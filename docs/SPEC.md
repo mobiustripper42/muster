@@ -2561,7 +2561,11 @@ revert of something proven. The code is in the history of `task/15.18-remove-pos
       loser loses. A guard keyed on exact departure time passes every test that uses a single time.
 - [ ] Two offerings with different hold minutes on one boat block each other by **their own**
       durations — and given a fixture offering whose trip time is 100 and whose hold minutes are 120,
-      a trip booked at 13:30 refuses a rival at 15:15, which measuring in trip time would sell.
+      a trip booked at 13:30 refuses a rival at 15:15, which measuring in trip time would sell. That
+      holds once the trip is **paid and booked**, not only while its customer is at the card form: the
+      booked trip's `Event` carries the booking's hold minutes, and the calendar, a phone booking and
+      the last check when a payment lands all measure it by them (a trip with none, every Xola import,
+      is measured by its trip length or 100 minutes).
 - [ ] The calendar and the write refuse the *same* set of trips.
 - [ ] A pending reservation's `eventId` is null, and stays null, until it is booked.
 - [ ] Abandoning checkout leaves no `Event`, no customer record and no booking code behind, and sends

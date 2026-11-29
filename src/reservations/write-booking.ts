@@ -147,6 +147,7 @@ async function flipPendingRow(
   const vessel = await repo.getVessel(row.vesselId);
   const eventId = eventIdForSlot(row.vesselId, row.date, row.time);
   const durationMinutes = row.tripMinutes;
+  const holdMinutes = row.holdMinutes;
   const candidateEvent: Event = {
     id: eventId,
     vesselId: row.vesselId,
@@ -163,6 +164,10 @@ async function flipPendingRow(
     // which is the moment the customer's quote was fixed; a mid-checkout edit must not change
     // how long the trip that already ran was. Downstream this sets the shift's end.
     ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+    // Hold minutes FROZEN off the row too (DEC-161, issue #1238): the booked trip holds its boat for
+    // the same minutes it held it at the card form, so the next departure cannot be sold into the
+    // turnaround. Beside the trip time, never in place of it.
+    ...(holdMinutes !== undefined ? { holdMinutes } : {}),
   };
 
   // Resolve/create the customer at confirm (§2.8.6 step 4) — get-or-create by canonical phone,

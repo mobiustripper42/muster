@@ -608,6 +608,15 @@ export interface Event {
    * declares nothing still leaves this absent, which is most of the fleet.
    */
   durationMinutes?: number;
+  /**
+   * Minutes this departure holds its boat (issue #1238, DEC-161) — the booking's own frozen
+   * `Reservation.holdMinutes`, written when a payment lands, next to the trip time and never in
+   * place of it: the shift's end and the crew card still read `durationMinutes`. Every "is this
+   * boat free" check measures a scheduled Muster trip by this first (`eventHoldMinutes`).
+   *
+   * Absent ⇒ the trip time, else the standing 100. Every Xola import leaves it absent.
+   */
+  holdMinutes?: number;
 }
 
 /**

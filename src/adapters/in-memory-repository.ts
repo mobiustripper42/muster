@@ -87,8 +87,8 @@ import {
 import { slotIdentity } from "../reservations/availability.js";
 import { isLivePending } from "../reservations/pending.js";
 import {
-  XOLA_TRIP_MINUTES,
   busyIntervalsFor,
+  eventHoldMinutes,
   hullIsBusy,
   minutesOfDay,
   pendingIntervalsFor,
@@ -735,7 +735,7 @@ export class InMemoryRepository implements Repository {
       hullIsBusy(
         [...busy, ...pending],
         minutesOfDay(event.time),
-        event.durationMinutes ?? XOLA_TRIP_MINUTES,
+        eventHoldMinutes(event),
       )
     ) {
       return { result: "lost" };
@@ -767,8 +767,8 @@ export class InMemoryRepository implements Repository {
           slotIdentity(e.vesselId, e.date, e.time) === key,
       );
       if (cancelled) {
-        // **Overwrite price and duration UNCONDITIONALLY, including to absent.** Postgres writes
-        // `price = $5` / `duration_minutes = $6` from `?? null`, so a candidate with no duration
+        // **Overwrite price, duration and hold minutes UNCONDITIONALLY, including to absent.** Postgres
+        // writes `price = $5` / `duration_minutes = $6` / `hold_minutes = $7` from `?? null`, so a candidate with no duration
         // NULLS the resurrected row. Spreading only when defined — the obvious shape — instead
         // keeps the previous cancelled booking's duration, and `writeSlotBooking` genuinely omits
         // it whenever the offering carries no `tripLengthMinutes` (`write-booking.ts:117`). That
@@ -781,8 +781,10 @@ export class InMemoryRepository implements Repository {
         };
         delete revived.price;
         delete revived.durationMinutes;
+        delete revived.holdMinutes;
         if (event.price !== undefined) revived.price = event.price;
         if (event.durationMinutes !== undefined) revived.durationMinutes = event.durationMinutes;
+        if (event.holdMinutes !== undefined) revived.holdMinutes = event.holdMinutes;
         this.#events.set(revived.id, revived);
         existing = revived;
       } else {

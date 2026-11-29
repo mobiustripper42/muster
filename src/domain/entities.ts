@@ -797,6 +797,8 @@ export interface Reservation {
    * residual §2.8.9 reports.
    */
   confirmationSentAt?: string;
+  /** When this booking's confirmation first failed to reach the customer (issue #1239). */
+  confirmationFailedAt?: string;
   /** When the reconciler finished with this checkout and will not look at it again (issue #1236). */
   paymentCheckedAt?: string;
   /**

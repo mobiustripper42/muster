@@ -570,6 +570,14 @@ export interface Repository {
    */
   releaseConfirmationSend(reservationId: ReservationId): Promise<void>;
 
+  // ── The confirmation retry (issue #1239) ──────────────────────────────────────────
+  /** Record when a booking's confirmation first failed; writes only while the column is empty. */
+  markConfirmationFailed(reservationId: ReservationId, atIso: string): Promise<void>;
+  /** Empty the failure time. */
+  clearConfirmationFailed(reservationId: ReservationId): Promise<void>;
+  /** The rows with status `booked`, a `confirmationFailedAt` and no `confirmationSentAt`. */
+  listConfirmationsToRetry(): Promise<Reservation[]>;
+
   // ── Refund records (issue #1278) ───────────────────────────────────────────
   /** Insert an unfinished record. False when the booking already has an unfinished record (a
    *  `sold_out` record excepted), or the id exists. */

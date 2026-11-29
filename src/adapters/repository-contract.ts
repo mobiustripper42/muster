@@ -1407,6 +1407,98 @@ export function runRepositoryContract(
       expect((await repo.getReservation(rid("pend-untold")))!.confirmationSentAt).toBeUndefined();
     });
 
+    // ── The confirmation retry's marks and its list (issue #1239) ───────────────────────────
+    // "Writes only while the column is empty" and "which rows are retried" are owned here; the
+    // confirm and the tick's retry only check that they use them.
+    describe("the confirmation retry (issue #1239)", () => {
+      const LATER = "2026-06-01T12:15:00.000Z";
+      const booked = (id: string, over: Partial<Reservation> = {}): Reservation =>
+        pendingRow({ id: rid(id), status: "booked", eventId: asId<"EventId">(`evt-${id}`), ...over });
+      const failedAt = async (id: string) => (await repo.getReservation(rid(id)))!.confirmationFailedAt;
+      const toRetry = async () => (await repo.listConfirmationsToRetry()).map((r) => String(r.id)).sort();
+
+      it("AC2: markConfirmationFailed records when the confirmation first failed", async () => {
+        await repo.saveReservation(booked("ben"));
+
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+
+        expect(await failedAt("ben")).toBe(NOW);
+      });
+
+      it("AC2: markConfirmationFailed writes only while the column is empty", async () => {
+        await repo.saveReservation(booked("ben"));
+
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+        await repo.markConfirmationFailed(rid("ben"), LATER);
+
+        expect(await failedAt("ben")).toBe(NOW);
+      });
+
+      it("AC2: clearConfirmationFailed empties it", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+        expect(await failedAt("ben")).toBe(NOW);
+
+        await repo.clearConfirmationFailed(rid("ben"));
+
+        expect(await failedAt("ben")).toBeUndefined();
+      });
+
+      it("AC2: a whole-row saveReservation does not write the failure time", async () => {
+        await repo.saveReservation(booked("ben", { confirmationFailedAt: NOW }));
+
+        expect(await failedAt("ben")).toBeUndefined();
+      });
+
+      it("AC2: a whole-row saveReservation of a copy without it does not clear the failure time", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+
+        // The copy a caller read before the failure, saved back whole.
+        await repo.saveReservation(booked("ben", { customerName: "Ben Ortiz" }));
+
+        expect(await failedAt("ben")).toBe(NOW);
+      });
+
+      it("AC6: listConfirmationsToRetry returns a booked row with a failure time and no confirmationSentAt", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+
+        const rows = await repo.listConfirmationsToRetry();
+
+        expect(rows.map((r) => String(r.id))).toEqual(["ben"]);
+        expect(rows[0]!.confirmationFailedAt).toBe(NOW);
+      });
+
+      it("AC6: listConfirmationsToRetry leaves out a cancelled row with a failure time", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+        await repo.saveReservation(
+          booked("cancelled", { status: "cancelled", cancelledBy: "customer", updatedAt: NOW }),
+        );
+        await repo.markConfirmationFailed(rid("cancelled"), NOW);
+
+        expect(await toRetry()).toEqual(["ben"]);
+      });
+
+      it("AC6: listConfirmationsToRetry leaves out a booked row with a failure time that has a confirmationSentAt", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+        await repo.saveReservation(booked("told", { confirmationSentAt: LATER }));
+        await repo.markConfirmationFailed(rid("told"), NOW);
+
+        expect(await toRetry()).toEqual(["ben"]);
+      });
+
+      it("AC6: listConfirmationsToRetry leaves out a booked row with no failure time", async () => {
+        await repo.saveReservation(booked("ben"));
+        await repo.markConfirmationFailed(rid("ben"), NOW);
+        await repo.saveReservation(booked("never-failed"));
+
+        expect(await toRetry()).toEqual(["ben"]);
+      });
+    });
+
     it("savePendingIfHullFree: writes the row on a free hull-day — pending, no Event (§2.8.2)", async () => {
       const res = await repo.savePendingIfHullFree(pendingRow(), SINCE);
       expect(res.result).toBe("won");

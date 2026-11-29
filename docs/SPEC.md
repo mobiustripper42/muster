@@ -2217,6 +2217,15 @@ seconds apart on every ordinary booking and would both pass the read. A sender w
 gives the claim back. Absent means not yet, including on a row written before the record existed,
 and a customer told twice is the acceptable direction.
 
+**A customer counts as told only when at least one message was accepted** by the email or text
+provider: a message only written to the console, one the provider refused, and a channel with
+nothing to try are not a send. When nobody was told, the booking keeps the time of its first failure
+and the cron tick sends again, on every run, for 2 hours; then every active admin is texted once with
+a link to the booking and the tick stops (issue #1239). A booking cancelled in the meantime is not
+sent. What this cannot see is a text the provider accepted and the carrier later refused, as with a
+landline: the catch for that is the customer calling and the operator pressing Resend on the booking,
+which does not touch the failure time, so a customer resent to inside the 2 hours can be told twice.
+
 **Step 2 is not a plain insert.** A slot's identity is unique per vessel-day-time regardless of status,
 so a previously cancelled booking's row still owns that identity. Inserting over it silently does
 nothing and the claim reports `lost` forever, which would permanently destroy a boat-slot the first

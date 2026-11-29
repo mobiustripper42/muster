@@ -30,6 +30,7 @@ import { tripLinkUrl } from "../checkin/trip-link.js";
 import { bookingUrl } from "./booking-code.js";
 import { hasFlex } from "./booking-invoice.js";
 import { cancellationTermsShort } from "./refund-terms.js";
+import { tryChannel, type ResendResult } from "./resend-booking-link.js";
 
 export interface ConfirmationDeps {
   /** Email channel, when configured (Resend). Absent ⇒ no email side. */
@@ -79,7 +80,8 @@ export function bookingConfirmationBody(
 
 /**
  * Email + SMS the customer their confirmation. Best-effort per channel; never
- * throws. **The caller decides whether to call it, and must gate on
+ * throws, and reports what happened to each message (issue #1239) — see `confirmationTold`.
+ * **The caller decides whether to call it, and must gate on
  * `Reservation.confirmationSentAt`** — not on a fresh `booked` outcome (15.3, issue #971,
  * DEC-169). This function has no memory of its own and never did; the old instruction to gate on
  * the outcome was what made a post-commit failure lose the confirmation permanently, because a
@@ -94,7 +96,7 @@ export async function sendBookingConfirmation(
   bookingCode: string,
   /** The departure's trip-link code (18.10), or null/absent for no waiver line. */
   tripCode?: string | null,
-): Promise<void> {
+): Promise<ResendResult> {
   const url = bookingUrl(deps.linkBase, bookingCode);
   const body = bookingConfirmationBody(
     reservation,
@@ -102,35 +104,20 @@ export async function sendBookingConfirmation(
     tripCode ? tripLinkUrl(deps.linkBase, tripCode) : null,
   );
 
-  if (reservation.email && deps.email) {
-    try {
-      await deps.email.send({
-        to: { email: reservation.email },
-        kind: "receipt",
-        body,
-      });
-    } catch (e) {
-      deps.onFailure?.(
-        `email confirmation to reservation ${reservation.id} failed: ${errText(e)}`,
-      );
-    }
-  }
-
-  if (reservation.phone && deps.sms) {
-    try {
-      await deps.sms.send({
-        to: { phone: reservation.phone },
-        kind: "receipt",
-        body,
-      });
-    } catch (e) {
-      deps.onFailure?.(
-        `SMS confirmation to reservation ${reservation.id} failed: ${errText(e)}`,
-      );
-    }
-  }
+  // Each message goes through `tryChannel`, the email first and then the SMS, so a failure is
+  // reported in the same four words the Resend button uses and `onFailure` is told in its own
+  // words ("email confirmation to reservation …"). It never throws.
+  const ctx = { body, what: "confirmation", onFailure: deps.onFailure, reservation };
+  const email = await tryChannel(deps.email, reservation.email, "email", ctx);
+  const sms = await tryChannel(deps.sms, reservation.phone, "SMS", ctx);
+  return { email, sms };
 }
 
-function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/**
+ * Whether the customer counts as told (issue #1239): at least one message was accepted by the
+ * email or text provider. A message that was only logged (DEC-170) or refused is not a send, and
+ * neither is a channel with nothing to try.
+ */
+export function confirmationTold(result: ResendResult): boolean {
+  return result.email === "sent" || result.sms === "sent";
 }

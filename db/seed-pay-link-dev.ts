@@ -15,7 +15,8 @@
  *     moved to yesterday with a direct write, because the real path refuses a trip that has left
  *     (DEC-184).
  *   - **Noor Castellanos, under a boat out** — booked first and blocked second, both through the real
- *     paths, on a day no other seeded booking uses. `/admin/blocks` shows the unpaid tag on that block.
+ *     paths, on the first day from 25 days out that the demo boat has nothing on. `/admin/blocks`
+ *     shows the unpaid tag on that block. The seed exits non-zero when either is not saved.
  *
  * The bookings go through the real path, `bookForCustomer`, so each is written due in full with the
  * invoice the operator would have frozen; only paying the link sets a split (issue #1251).
@@ -64,6 +65,7 @@ const today = vesselDateOf(new Date());
 const demo = reservationDemo(today);
 const now = () => new Date().toISOString();
 const repo = PostgresRepository.fromConnectionString(url);
+let failed = false;
 
 // The app's dev defaults (`env.example`): the signing secret the running app verifies a link with,
 // and the origin it is served on.
@@ -160,9 +162,24 @@ try {
   }
 
   // ── Under a boat out (issue #1279): booked, then the boat is taken out for the day ──
-  const blockedDate = addDays(today, 25);
+  // Her day is 25 days out, moved forward to the first day the demo boat has nothing on: a fixed
+  // day lands on a Xola trip or a demo booking on some run dates, the booking is refused, and
+  // the block was then skipped with nothing on `/admin/blocks` to show for it. A second run finds
+  // her row and keeps its day.
+  const [events, rows] = await Promise.all([repo.listEvents(), repo.listAllReservations()]);
+  const seededNoor = rows
+    .filter((r) => r.customerName === "Noor Castellanos" && r.status === "pending" && (r.date ?? "") > today)
+    .sort((a, b) => (a.date! < b.date! ? 1 : -1))[0];
+  const boatHasSomethingOn = (day: string) =>
+    events.some((e) => String(e.vesselId) === demo.vesselId && e.date === day) ||
+    rows.some((r) => String(r.vesselId) === demo.vesselId && r.date === day);
+  let blockedDate = seededNoor?.date ?? addDays(today, 25);
+  if (!seededNoor) while (boatHasSomethingOn(blockedDate)) blockedDate = addDays(blockedDate, 1);
   const noor = await phoneBook(blockedDate, "13:30", "Noor Castellanos", "440-555-1279", { guestCount: 2 });
-  if (noor) {
+  if (!noor) {
+    console.error(`Noor Castellanos was not booked for ${blockedDate}, so no boat out was saved.`);
+    failed = true;
+  } else {
     const blocked = await saveBlockAdmin(repo, {
       id: `blk-seed-pay-link-${blockedDate}`,
       kind: "vessel",
@@ -174,9 +191,11 @@ try {
     if (blocked.ok) {
       show(noor, `under a boat out: a notice, no card form; /admin/blocks shows ⚠ 1 unpaid booking on that block`);
     } else {
-      console.log(`The boat out for ${blockedDate} was not saved (${blocked.code}), so that booking's link is still payable.`);
+      console.error(`The boat out for ${blockedDate} was not saved (${blocked.code}), so that booking's link is still payable.`);
+      failed = true;
     }
   }
 } finally {
   await repo.close();
 }
+if (failed) process.exit(1);

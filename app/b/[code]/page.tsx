@@ -59,7 +59,7 @@ const ERROR_COPY: Record<string, React.ReactNode> = {
   ),
   cancel_closed: (
     <>
-      <b>It’s too close to your trip to cancel online now.</b> Nothing has been cancelled — send us a request below
+      <b>This booking can’t be cancelled online now.</b> Nothing has been cancelled — send us a request below
       and our team will help.
     </>
   ),
@@ -571,11 +571,12 @@ function CancelRow({
   );
 }
 
-/** What the refund is net of: the $50, the insurance, or — a comped insurance — nothing. */
+/** What is not refunded: the $50, the insurance, or — a comped insurance — nothing. It never says
+ *  "what you paid": part of that may already have gone back, and the figure above is the truth. */
 function keptLine(quote: CustomerCancelQuote): string {
-  if (quote.basis === "fee") return `That’s what you paid, less the ${dollars(quote.keptCents)} cancellation fee.`;
-  if (quote.keptCents > 0) return `That’s what you paid, less the ${dollars(quote.keptCents)} cancellation insurance.`;
-  return "That’s everything you paid.";
+  if (quote.basis === "fee") return `The ${dollars(quote.keptCents)} cancellation fee is not refunded.`;
+  if (quote.keptCents > 0) return `The ${dollars(quote.keptCents)} cancellation insurance is not refunded.`;
+  return "No cancellation fee applies.";
 }
 
 /**

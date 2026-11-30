@@ -35,11 +35,7 @@ import type { ReactNode } from "react";
 import { AppLink } from "../../../../components/ui/app-link";
 import { bookingDeps } from "../../../lib/booking-deps";
 import { confirmBookingByPaymentIntent } from "@core/reservations/confirm-booking.js";
-import {
-  bookingOutcomeView,
-  NOT_BOOKED_VIEW_COPY,
-  SOLD_OUT_VIEW_COPY,
-} from "@core/reservations/booking-outcome-view.js";
+import { bookingOutcomeView, outcomeCard } from "@core/reservations/booking-outcome-view.js";
 import type { BookingOutcome } from "@core/reservations/booking-outcome-view.js";
 import { Card } from "../../../../components/ui/card";
 import { TENANT_NAME } from "../../../lib/tenant";
@@ -63,7 +59,8 @@ async function confirmFromRedirect(
     // the page rendered "You're booked!" regardless — so the residual-race loser, whose boat went
     // to a rival and whose money is being refunded, was congratulated on a booking they did not
     // get. `lost` and `unbookable` (issue #1279) are the known negatives, each with its own card;
-    // every other outcome still renders the success card.
+    // an outcome the page cannot confirm gets the pending card (issue #1242). Only `booked` and
+    // `already` render the success card.
     const result = await confirmBookingByPaymentIntent(bookingDeps(secretKey), paymentIntentId);
     return result.handled ? result.outcome : undefined;
   } catch (e) {
@@ -75,10 +72,12 @@ async function confirmFromRedirect(
 }
 
 /**
- * The card for a payment that did not become a booking (the sold-out race, issue #1279's not-booked
- * case): the "!" mark, a heading and a lead, the body as `children`, and a quiet link back to `/book`.
+ * The card for a payment that is not a confirmed booking (the sold-out race, issue #1279's not-booked
+ * case, and a payment the page cannot confirm yet, issue #1242): the "!" mark, a heading and a lead,
+ * the body as `children`, and a quiet link back to `/book` when `action` is given. Which card, and
+ * its words, come from `outcomeCard`.
  */
-function OutcomeCard(props: { heading: string; lead: string; action: string; children: ReactNode }) {
+function OutcomeCard(props: { heading: string; lead: string; action?: string; children: ReactNode }) {
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
       <Card pad="none" className="overflow-hidden">
@@ -91,11 +90,13 @@ function OutcomeCard(props: { heading: string; lead: string; action: string; chi
         </div>
         <div className="px-6 py-6 text-[13.5px] text-muted">
           {props.children}
-          <div className="mt-5">
-            <AppLink href="/book" className="btn-quiet text-[13px]">
-              {props.action} →
-            </AppLink>
-          </div>
+          {props.action ? (
+            <div className="mt-5">
+              <AppLink href="/book" className="btn-quiet text-[13px]">
+                {props.action} →
+              </AppLink>
+            </div>
+          ) : null}
         </div>
       </Card>
     </main>
@@ -110,34 +111,15 @@ export default async function BookingSuccessPage(props: {
   const outcome = await confirmFromRedirect(typeof pi === "string" ? pi : undefined);
   const view = bookingOutcomeView(outcome);
 
-  // The residual race (§2.8.7): they paid, a rival took the last seats first, the money is already
-  // on its way back. Its own card, because every word of the success card below is false here.
-  if (view.kind === "sold_out") {
+  // Anything but a confirmed booking gets its own card, because every word of the success card
+  // below is false for it: the sold-out race (§2.8.7), a payment that could not be booked (issue
+  // #1279), a payment this page cannot confirm yet (issue #1242). `null` is the booked card.
+  const card = outcomeCard(view, TENANT_NAME);
+  if (card) {
     return (
-      <OutcomeCard heading={SOLD_OUT_VIEW_COPY.heading} lead={SOLD_OUT_VIEW_COPY.lead} action={SOLD_OUT_VIEW_COPY.action}>
+      <OutcomeCard heading={card.heading} lead={card.lead} action={card.action}>
         <p>
-          <b className="text-ink">Your card was charged and refunded in full right away.</b> Refunds usually take a
-          few days to show up on a statement. You have not lost any money, and there is nothing you need to do.
-        </p>
-        <p className="mt-4 text-[12px] text-muted">
-          We’ve texted you this as well, so you have a record of it.
-        </p>
-      </OutcomeCard>
-    );
-  }
-
-  // They paid and the booking could not be made (issue #1279): nothing is refunded, the admins were
-  // texted, and a person will be in touch. The same card as the sold-out one, for the same reason.
-  if (view.kind === "not_booked") {
-    const body = NOT_BOOKED_VIEW_COPY.body(TENANT_NAME);
-    return (
-      <OutcomeCard
-        heading={NOT_BOOKED_VIEW_COPY.heading}
-        lead={NOT_BOOKED_VIEW_COPY.lead}
-        action={NOT_BOOKED_VIEW_COPY.action}
-      >
-        <p>
-          <b className="text-ink">{body.bold}</b> {body.rest}
+          <b className="text-ink">{card.bold}</b> {card.rest}
         </p>
       </OutcomeCard>
     );

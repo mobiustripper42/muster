@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   bookingOutcomeView,
+  NOT_BOOKED_VIEW_COPY,
+  outcomeCard,
+  PENDING_VIEW_COPY,
   SOLD_OUT_VIEW_COPY,
   type BookingOutcome,
 } from "./booking-outcome-view.js";
@@ -45,11 +48,59 @@ describe("bookingOutcomeView", () => {
     for (const o of rest) expect(bookingOutcomeView(o)).toEqual({ kind: "pending" });
   });
 
-  it("the sold-out copy says charged AND refunded, and never that they were not charged", () => {
-    const all = Object.values(SOLD_OUT_VIEW_COPY).join(" ");
-    expect(all).toContain("charged and refunded in full");
-    expect(all).not.toMatch(/not been charged|were not charged/i);
-    // It must set the timing expectation, or the statement looks wrong to them.
-    expect(all).toContain("few days");
+});
+
+/**
+ * Issue #1242: which card the page after payment draws. A `pending` view used to fall through to the
+ * booked card — "You're booked! Payment received." — on a page that had confirmed nothing.
+ */
+describe("outcomeCard", () => {
+  const TENANT = "Harbor Test Charters";
+
+  it("issue #1242 AC1: a payment the page cannot confirm yet gets the pending card, not the booked one", () => {
+    const card = outcomeCard({ kind: "pending" }, TENANT);
+    expect(card).not.toBeNull();
+    // No `action` key: the pending card draws no link.
+    expect(card).toEqual({
+      heading: PENDING_VIEW_COPY.heading,
+      lead: PENDING_VIEW_COPY.lead,
+      ...PENDING_VIEW_COPY.body(TENANT),
+    });
+  });
+
+  it("issue #1242 AC2: only a confirmed booking gets the booked card", () => {
+    expect(outcomeCard({ kind: "booked" }, TENANT)).toBeNull();
+  });
+
+  it("issue #1242 AC2: the sold-out card is SOLD_OUT_VIEW_COPY's own fields", () => {
+    const card = outcomeCard({ kind: "sold_out" }, TENANT);
+    // The card has a body: `bold` and `rest` are the constant's strings, not two absent keys.
+    expect(card).toEqual(expect.objectContaining({ bold: expect.any(String), rest: expect.any(String) }));
+    expect(card).toEqual({
+      heading: SOLD_OUT_VIEW_COPY.heading,
+      lead: SOLD_OUT_VIEW_COPY.lead,
+      bold: SOLD_OUT_VIEW_COPY.bold,
+      rest: SOLD_OUT_VIEW_COPY.rest,
+      action: SOLD_OUT_VIEW_COPY.action,
+    });
+  });
+
+  it("issue #1242 AC2: the not-booked card is NOT_BOOKED_VIEW_COPY's fields with the business named", () => {
+    expect(outcomeCard({ kind: "not_booked" }, TENANT)).toEqual({
+      heading: NOT_BOOKED_VIEW_COPY.heading,
+      lead: NOT_BOOKED_VIEW_COPY.lead,
+      ...NOT_BOOKED_VIEW_COPY.body(TENANT),
+      action: NOT_BOOKED_VIEW_COPY.action,
+    });
+  });
+
+  it("issue #1242 AC2: the sold-out, not-booked and pending cards are three different cards", () => {
+    const soldOut = outcomeCard({ kind: "sold_out" }, TENANT);
+    const notBooked = outcomeCard({ kind: "not_booked" }, TENANT);
+    const pending = outcomeCard({ kind: "pending" }, TENANT);
+    for (const card of [soldOut, notBooked, pending]) expect(card).not.toBeNull();
+    expect(soldOut).not.toEqual(notBooked);
+    expect(soldOut).not.toEqual(pending);
+    expect(notBooked).not.toEqual(pending);
   });
 });

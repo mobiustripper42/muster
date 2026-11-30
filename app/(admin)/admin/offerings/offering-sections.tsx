@@ -431,7 +431,7 @@ export function GratuitySection({
       />
       <p className="py-3 text-xs text-muted">
         Gratuity is first-class, keyed by kind — deliberately NOT an add-on. It routes to
-        crew and is exempt from tax + the service fee (DEC-124); add-ons below are revenue.
+        crew and is not taxed; the service fee is charged on it (DEC-196). Add-ons below are revenue.
       </p>
     </Section>
   );

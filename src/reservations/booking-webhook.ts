@@ -1181,47 +1181,78 @@ export async function formAndConfirm(deps: CompletionDeps, reservation: Reservat
   // never happened records a confirmation nobody received, which is this defect in better
   // clothes. What release cannot cover is the process dying between the two; that window is
   // milliseconds where the old one was the whole downstream block.
-  if (await deps.repo.claimConfirmationSend(reservationId, deps.now())) {
-    // Structurally best-effort: the booking is committed, so a confirmation failure — from a
-    // channel OR from anything upstream in the injected dep — must never bubble to a 500 (the
-    // provider would retry the whole webhook).
-    let told = false;
-    try {
-      told = await deps.sendConfirmation(reservation);
-    } catch (e) {
-      // The dep's contract says it never throws; this is the belt for a dep that breaks it.
-      // Logged rather than only counted: `told = false` releases the claim so the next
-      // caller retries, which means a dep throwing every time produces an endless quiet
-      // retry loop and a customer who is never told. This line is what distinguishes
-      // that from a channel that is merely down for a minute.
-      logSwallowed(
-        "reservations:sendConfirmation",
-        e,
-        `the confirmation dep threw for booking ${reservationId}, against its own contract`,
-      );
-      told = false;
-    }
-    // **Give the claim back when nobody was told**, so the next caller — a provider redelivery,
-    // the success page, §2.8.9's reconciler — can claim and try. Holding a claim over a send
-    // that did not happen records a confirmation the customer never received, which is this
-    // task's own defect wearing better clothes.
-    // Swallowed deliberately: the booking is committed, and letting a failed
-    // cleanup escape would 500 the webhook and make Stripe redeliver the whole
-    // thing. But it must not be SILENT — if the release fails the claim stays
-    // held, which records a confirmation the customer never received, and that is
-    // precisely the state this claim/release pair exists to prevent.
-    if (!told) {
-      await deps.repo
-        .releaseConfirmationSend(reservationId)
-        .catch((e: unknown) =>
-          logSwallowed(
-            "reservations:releaseConfirmationSend",
-            e,
-            `booking ${reservationId} is marked as confirmed but nobody was told — the claim is stuck`,
-          ),
-        );
-    }
+  await tellCustomerOnce(deps, reservation);
+}
+
+/**
+ * Claim the right to tell the customer, send, and report what happened (issue #1239). The one
+ * place the claim, the send and the give-back live, so the booking's own confirm and the tick's
+ * retry (`src/reservations/confirmation-retry.ts`) cannot drift apart.
+ *
+ * - `claimed_elsewhere`: another caller holds the claim and is sending. Nothing is sent here.
+ * - `told`: the sender reported the customer was told; the claim stays as the record of it.
+ * - `failed`: nobody was told. The claim is released so the next caller can try, and the time of
+ *   the first failure is kept (`markConfirmationFailed` writes only while it is empty).
+ *
+ * A throw from the sender is `failed`, and a throw from the release or the mark is logged and never
+ * rethrown: the booking is committed, and a 500 would make the provider redeliver the whole event.
+ */
+export async function tellCustomerOnce(
+  deps: CompletionDeps,
+  reservation: Reservation,
+): Promise<"told" | "failed" | "claimed_elsewhere"> {
+  const reservationId = reservation.id;
+  if (!(await deps.repo.claimConfirmationSend(reservationId, deps.now()))) return "claimed_elsewhere";
+  // Structurally best-effort: the booking is committed, so a confirmation failure — from a
+  // channel OR from anything upstream in the injected dep — must never bubble to a 500 (the
+  // provider would retry the whole webhook).
+  let told = false;
+  try {
+    told = await deps.sendConfirmation(reservation);
+  } catch (e) {
+    // The dep's contract says it never throws; this is the belt for a dep that breaks it.
+    // Logged rather than only counted: `told = false` releases the claim so the next
+    // caller retries, which means a dep throwing every time produces an endless quiet
+    // retry loop and a customer who is never told. This line is what distinguishes
+    // that from a channel that is merely down for a minute.
+    logSwallowed(
+      "reservations:sendConfirmation",
+      e,
+      `the confirmation dep threw for booking ${reservationId}, against its own contract`,
+    );
+    told = false;
   }
+  if (told) return "told";
+  // **Give the claim back when nobody was told**, so the next caller — a provider redelivery,
+  // the success page, §2.8.9's reconciler, the tick's retry — can claim and try. Holding a claim
+  // over a send that did not happen records a confirmation the customer never received, which is
+  // 15.3's own defect wearing better clothes.
+  // Swallowed deliberately: the booking is committed, and letting a failed
+  // cleanup escape would 500 the webhook and make Stripe redeliver the whole
+  // thing. But it must not be SILENT — if the release fails the claim stays
+  // held, which records a confirmation the customer never received, and that is
+  // precisely the state this claim/release pair exists to prevent.
+  await deps.repo
+    .releaseConfirmationSend(reservationId)
+    .catch((e: unknown) =>
+      logSwallowed(
+        "reservations:releaseConfirmationSend",
+        e,
+        `booking ${reservationId} is marked as confirmed but nobody was told — the claim is stuck`,
+      ),
+    );
+  // The first failure's time, which the tick's retry counts its 2 hours from. A failed write is
+  // logged and the customer is still `failed`: the booking is just not retried.
+  await deps.repo
+    .markConfirmationFailed(reservationId, deps.now())
+    .catch((e: unknown) =>
+      logSwallowed(
+        "reservations:markConfirmationFailed",
+        e,
+        `booking ${reservationId} was not confirmed to the customer and the tick will not retry it`,
+      ),
+    );
+  return "failed";
 }
 
 /**

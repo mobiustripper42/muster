@@ -6,6 +6,7 @@ import { HANDLED_EVENT_TYPES, StripePaymentPort } from "@core/adapters/stripe-pa
 import { chargeDueBalances } from "@core/reservations/balance-charge.js";
 import { finishUnfinishedRefunds } from "@core/reservations/refund-payment.js";
 import { reconcileLapsedCheckouts } from "@core/reservations/reconciler.js";
+import { retryFailedConfirmations } from "@core/reservations/confirmation-retry.js";
 import { alertThatNeverThrows } from "@core/reservations/booking-webhook.js";
 import { monitorWebhookEndpoint } from "@core/reservations/webhook-health.js";
 import { getRepo } from "../../../lib/repo";
@@ -14,7 +15,7 @@ import { tellCustomerOfCancel } from "../../../lib/cancel-notice";
 import { forwardFormNotices, relayAsks } from "../../../lib/channel";
 import { alertMoneyProblem, forwardBoardAlerts, forwardFormationFailures } from "../../../lib/alert";
 import { appBaseUrl } from "../../../lib/base-url";
-import { bookingDeps } from "../../../lib/booking-deps";
+import { bookingDeps, completionDeps } from "../../../lib/booking-deps";
 import { runWaiverReminders } from "../../../lib/waiver-reminders";
 
 /**
@@ -266,6 +267,30 @@ export async function GET(req: Request) {
     checkoutErrors: checkouts.errors,
   };
 
+  // **The confirmation retry (issue #1239)** — each booked trip whose confirmation failed and nobody
+  // has been told is sent again, for 2 hours after the first failure; then every admin is texted once
+  // with a link to the booking and the tick stops. `retryFailedConfirmations` holds the rules.
+  //
+  // ABOVE the pause gate, beside the reconciler, for the same reason: pausing the engine means "stop
+  // asking people to work", never "leave a customer who paid with no link". NOT gated on a Stripe
+  // key — it moves no money, and a comp booking (DEC-194) is retried too. Best-effort like every leg
+  // here, and the job counts each booking it could not finish.
+  let confirmations = { sent: 0, failed: 0, alerted: 0, errors: 0 };
+  try {
+    confirmations = await retryFailedConfirmations({
+      ...completionDeps(),
+      alertPaidButUnbooked: alertThatNeverThrows(alertMoneyProblem),
+    });
+  } catch (e) {
+    console.error("tick: the confirmation retry could not run — no failed confirmation was retried this tick", e);
+  }
+  const confirmationCounts = {
+    confirmationsSent: confirmations.sent,
+    confirmationsFailed: confirmations.failed,
+    confirmationsAlerted: confirmations.alerted,
+    confirmationErrors: confirmations.errors,
+  };
+
   if (await repo.isEnginePaused()) {
     return NextResponse.json({
       ok: true,
@@ -280,6 +305,7 @@ export async function GET(req: Request) {
       refundsAlerted: refunds.alerted,
       refundErrors: refunds.errors,
       ...checkoutCounts,
+      ...confirmationCounts,
       webhookChecked,
       webhookHealthy,
       remindersSent,
@@ -372,6 +398,7 @@ export async function GET(req: Request) {
     refundsAlerted: refunds.alerted,
     refundErrors: refunds.errors,
     ...checkoutCounts,
+    ...confirmationCounts,
     shiftsFormed,
     formFailures,
     formFailuresAlerted,

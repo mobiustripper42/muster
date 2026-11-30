@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Reservation } from "../domain/entities.js";
 import { asId } from "../domain/ids.js";
 import type { ChannelPort, OutboundMessage, SendResult } from "../ports/channel.js";
-import { sendBookingConfirmation } from "./booking-confirmation.js";
+import { confirmationTold, sendBookingConfirmation } from "./booking-confirmation.js";
 import { cancellationTermsShort } from "./refund-terms.js";
 
 const CANCELLATION_TERMS_SHORT = cancellationTermsShort(false);
@@ -217,10 +217,60 @@ describe("sendBookingConfirmation", () => {
         reservation(),
         CODE,
       ),
-    ).resolves.toBeUndefined(); // never throws — a paid booking must not 500 the webhook
+    ).resolves.toEqual({ email: "failed", sms: "sent" }); // never throws — a paid booking must not 500 the webhook
 
     expect(onFailure).toHaveBeenCalledOnce();
     expect(onFailure.mock.calls[0]![0]).toContain("email confirmation");
     expect(sms.sent).toHaveLength(1); // the SMS side still went out
+  });
+});
+
+/**
+ * Issue #1239: the customer counts as told only when at least one message was accepted by a
+ * provider. The example is Ben, who gave only a phone number, and whose text Twilio refuses.
+ */
+describe("sendBookingConfirmation reports each message, and confirmationTold reads it (issue #1239)", () => {
+  /** An SMS channel that writes to the console instead of sending (#955, DEC-170). */
+  const loggingOnly = (): ChannelPort => ({
+    async send(): Promise<SendResult> {
+      return { deliveredAt: "2026-07-13T00:00:00.000Z", loggedOnly: true };
+    },
+  });
+
+  it("AC1: a refused text to a customer with no email is reported failed, and is not told", async () => {
+    const result = await sendBookingConfirmation(
+      { email: capturing(), sms: capturing(true), linkBase: BASE },
+      reservation({ email: null }),
+      CODE,
+    );
+
+    expect(result).toEqual({ email: "absent", sms: "failed" });
+    expect(confirmationTold(result)).toBe(false);
+  });
+
+  it("AC1: an accepted email beside a refused text is told", async () => {
+    const result = await sendBookingConfirmation(
+      { email: capturing(), sms: capturing(true), linkBase: BASE },
+      reservation(),
+      CODE,
+    );
+
+    expect(result).toEqual({ email: "sent", sms: "failed" });
+    expect(confirmationTold(result)).toBe(true);
+  });
+
+  it("AC1: a text that was only logged is reported logged, and is not told", async () => {
+    const result = await sendBookingConfirmation(
+      { sms: loggingOnly(), linkBase: BASE },
+      reservation({ email: null }),
+      CODE,
+    );
+
+    expect(result).toEqual({ email: "absent", sms: "logged" });
+    expect(confirmationTold({ email: "absent", sms: "logged" })).toBe(false);
+  });
+
+  it("AC1: both messages sent is told", () => {
+    expect(confirmationTold({ email: "sent", sms: "sent" })).toBe(true);
   });
 });

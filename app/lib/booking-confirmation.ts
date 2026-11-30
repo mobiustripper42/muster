@@ -1,7 +1,7 @@
 import { EmailChannel } from "@core/adapters/email-channel.js";
 import { confirmationTripCode } from "@core/checkin/trip-link.js";
 import type { Reservation } from "@core/domain/entities.js";
-import { sendBookingConfirmation } from "@core/reservations/booking-confirmation.js";
+import { confirmationTold, sendBookingConfirmation } from "@core/reservations/booking-confirmation.js";
 import { ensureBookingCode } from "@core/reservations/ensure-booking-code.js";
 import {
   resendBookingLink,
@@ -71,7 +71,7 @@ export async function sendReservationConfirmation(
     // The `logUnsent` block that stood here went with the same change: it minted the code early,
     // composed the body by hand and wrote it to the console, which is exactly what the log channel
     // below now does for every audience in one place.
-    const { channel: sms, live } = makeSmsChannel(linkBase);
+    const { channel: sms } = makeSmsChannel(linkBase);
 
     // Mint (or reuse) the code BEFORE composing the message — there is no link to send without
     // one. A failure here is caught by the outer wrapper and logged: the booking is already
@@ -84,7 +84,7 @@ export async function sendReservationConfirmation(
       ? await confirmationTripCode(repo, reservation.eventId, () => new Date().toISOString())
       : null;
 
-    await sendBookingConfirmation(
+    const result = await sendBookingConfirmation(
       {
         linkBase,
         ...(email ? { email } : {}),
@@ -98,18 +98,12 @@ export async function sendReservationConfirmation(
       bookingCode,
       tripCode,
     );
-    // **The #955/#971 seam, and the one place this merge was not mechanical.** 15.3 made this
-    // return whether the customer was actually TOLD, and the caller records that on the
-    // reservation — so `true` here with nobody told is the precise defect 15.3 exists to prevent.
-    //
-    // #955 made `sms` always present, which would have turned this into an unconditional `true`:
-    // a Twilio-dark deploy with no email would mark every booking as confirmed-sent on the
-    // strength of a console line. The channel reports whether it can actually transmit, so ask it.
-    //
-    // An email SEND failure still reads as told, exactly as it did before this branch —
-    // `sendBookingConfirmation` returns void and reports failures through `onFailure`. Narrowing
-    // that is 15.3's ground, not this issue's.
-    return Boolean(email) || live;
+    // **Told means a message was accepted (issue #1239).** This used to answer `Boolean(email) ||
+    // live` — "a channel is set up" — whether or not anything went out, so a refused text to a
+    // phone-only customer marked the booking as confirmed. `sendBookingConfirmation` now reports
+    // each message, and one `sent` is the whole rule. A message that was only logged is not a send
+    // (DEC-170), which is what `live` was standing in for.
+    return confirmationTold(result);
   } catch (e) {
     console.error(
       `[reservations] confirmation errored for ${reservation.id} — ${e instanceof Error ? e.message : e}`,

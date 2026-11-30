@@ -367,6 +367,8 @@ const toReservation = (r: any): Reservation => ({
   ...opt("confirmationSentAt", r.confirmation_sent_at),
   // The reconciler is done with this checkout (issue #1236): written only by `markPaymentChecked`.
   ...opt("paymentCheckedAt", r.payment_checked_at),
+  // When the confirmation first failed (issue #1239): written only by `markConfirmationFailed`.
+  ...opt("confirmationFailedAt", r.confirmation_failed_at),
   // The deposit (issue #1250): null on every row with no balance.
   ...opt("balanceDueAt", r.balance_due_at),
   ...opt("balanceReleaseAt", r.balance_release_at),
@@ -385,7 +387,9 @@ const toReservation = (r: any): Reservation => ({
  *
  * **Not here, by design:** `checkout_attempts` (15.9), and `stripe_customer_id` and
  * `stripe_payment_method_id` (issue #1250), and `balance_payment_intent_id` (issue #1254), and
- * `payment_checked_at` (issue #1236, written only by `markPaymentChecked`). The customer
+ * `payment_checked_at` (issue #1236, written only by `markPaymentChecked`), and
+ * `confirmation_failed_at` (issue #1239, written only by `markConfirmationFailed` and
+ * `clearConfirmationFailed`). The customer
  * is written once by `recordCheckoutAttempt`, the saved card by the confirm flip and the balance intent
  * by `saveBalancePaymentIntentId`, so no whole-row upsert of a stale copy can clear any of them.
  * The balance dates ARE here: they are frozen with the invoice and re-frozen with it.
@@ -2235,6 +2239,31 @@ export class PostgresRepository implements Repository {
       `update reservations set confirmation_sent_at = null where id = $1`,
       [reservationId],
     );
+  }
+
+  // ── The confirmation retry (issue #1239, migration 20261129203442) ───────
+  async markConfirmationFailed(reservationId: ReservationId, atIso: string): Promise<void> {
+    await this.#pool.query(
+      `update reservations set confirmation_failed_at = $2 where id = $1 and confirmation_failed_at is null`,
+      [reservationId, atIso],
+    );
+  }
+  async clearConfirmationFailed(reservationId: ReservationId): Promise<void> {
+    await this.#pool.query(`update reservations set confirmation_failed_at = null where id = $1`, [
+      reservationId,
+    ]);
+  }
+  async listConfirmationsToRetry(): Promise<Reservation[]> {
+    // Oldest failure first, as an instant: the text column is ISO-8601 UTC but is compared as one
+    // anyway, like `listBalancesDue`.
+    const { rows } = await this.#pool.query(
+      `select * from reservations
+        where status = 'booked'
+          and confirmation_failed_at is not null
+          and confirmation_sent_at is null
+        order by confirmation_failed_at::timestamptz, id`,
+    );
+    return rows.map(toReservation);
   }
 
   // ── Refund records (issue #1278, migration 20261126041707) ──────────────────────────────────

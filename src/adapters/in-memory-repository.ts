@@ -652,8 +652,16 @@ export class InMemoryRepository implements Repository {
     // `recordCheckoutAttempt` sets the customer once, the confirm flip sets the card.
     // The balance intent likewise (issue #1254): only `saveBalancePaymentIntentId` writes it.
     // `paymentCheckedAt` too (issue #1236): only `markPaymentChecked` writes it.
-    const { stripeCustomerId: _c, stripePaymentMethodId: _p, balancePaymentIntentId: _b, paymentCheckedAt: _k, ...incoming } =
-      reservation;
+    // `confirmationFailedAt` likewise (issue #1239): only `markConfirmationFailed` and
+    // `clearConfirmationFailed` write it.
+    const {
+      stripeCustomerId: _c,
+      stripePaymentMethodId: _p,
+      balancePaymentIntentId: _b,
+      paymentCheckedAt: _k,
+      confirmationFailedAt: _f,
+      ...incoming
+    } = reservation;
     this.#reservations.set(
       reservation.id,
       clone({
@@ -667,6 +675,7 @@ export class InMemoryRepository implements Repository {
           ? { balancePaymentIntentId: stored.balancePaymentIntentId }
           : {}),
         ...(stored?.paymentCheckedAt !== undefined ? { paymentCheckedAt: stored.paymentCheckedAt } : {}),
+        ...(stored?.confirmationFailedAt !== undefined ? { confirmationFailedAt: stored.confirmationFailedAt } : {}),
       }),
     );
   }
@@ -1102,6 +1111,33 @@ export class InMemoryRepository implements Repository {
     if (!row) return;
     const { confirmationSentAt: _cleared, ...rest } = row;
     this.#reservations.set(reservationId, clone(rest));
+  }
+
+  // ── The confirmation retry (issue #1239) ───────────────────────────────────────────────────
+  async markConfirmationFailed(reservationId: ReservationId, atIso: string): Promise<void> {
+    // Only while the column is empty, as the Postgres `where confirmation_failed_at is null`.
+    const row = this.#reservations.get(reservationId);
+    if (!row || row.confirmationFailedAt !== undefined) return;
+    this.#reservations.set(reservationId, clone({ ...row, confirmationFailedAt: atIso }));
+  }
+  async clearConfirmationFailed(reservationId: ReservationId): Promise<void> {
+    const row = this.#reservations.get(reservationId);
+    if (!row) return;
+    const { confirmationFailedAt: _cleared, ...rest } = row;
+    this.#reservations.set(reservationId, clone(rest));
+  }
+  async listConfirmationsToRetry(): Promise<Reservation[]> {
+    return [...this.#reservations.values()]
+      .filter(
+        (r) =>
+          r.status === "booked" && r.confirmationFailedAt !== undefined && r.confirmationSentAt === undefined,
+      )
+      .sort(
+        (a, b) =>
+          Date.parse(a.confirmationFailedAt!) - Date.parse(b.confirmationFailedAt!) ||
+          String(a.id).localeCompare(String(b.id)),
+      )
+      .map(clone);
   }
 
   // ── Refund records (issue #1278) ───────────────────────────────────────────

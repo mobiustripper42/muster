@@ -10,10 +10,12 @@ import { PaymentIndeterminateError, PaymentSignatureError, type CheckoutComplete
 import { eventIdForSlot } from "./availability.js";
 import {
   alertThatNeverThrows,
+  formAndConfirm,
   paidOnCancelledAlertText,
   processBookingWebhook,
   safeForAlert,
   secondPaymentAlertText,
+  type CompletionDeps,
   type WebhookDeps,
 } from "./booking-webhook.js";
 import { formatCents } from "./calendar-detail.js";
@@ -2969,5 +2971,92 @@ describe("processBookingCharge — a second payment on a paid booking (issue #12
     expect(alert).not.toHaveBeenCalled();
     expect(await repo.listPaymentsForReservation(PEND)).toHaveLength(1);
     expect(await repo.listGratuitiesForReservation(PEND)).toHaveLength(1);
+  });
+});
+
+/**
+ * Issue #1239 AC2: a booking whose customer was not told stays unmarked, and keeps the time of the
+ * first failure. "Writes only while the column is empty" is `markConfirmationFailed`'s rule and is
+ * proved in `src/adapters/repository-contract.ts`; the second run here checks only that the time
+ * survives going through the confirm.
+ */
+describe("formAndConfirm — a confirmation nobody received keeps its first failure time (issue #1239)", () => {
+  const BEN = asId<"ReservationId">("resv-ben");
+  const BEN_EVENT = asId<"EventId">("evt-ben");
+  const FIRST = "2026-07-12T00:00:00.000Z";
+  const LATER = "2026-07-12T00:15:00.000Z";
+
+  async function bookedWorld() {
+    const repo = new InMemoryRepository();
+    await repo.saveVessel({
+      id: V,
+      name: "Brew",
+      coiMaxPax: 12,
+      manning: [{ roleTypeId: asId<"RoleTypeId">("role-captain"), count: 1 }],
+    });
+    await repo.saveEvent(musterEvent({ id: BEN_EVENT }));
+    const ben: Reservation = {
+      id: BEN,
+      eventId: BEN_EVENT,
+      source: "muster",
+      status: "booked",
+      customerName: "Ben",
+      partySize: 4,
+      phone: "216-555-0199",
+    };
+    await repo.saveReservation(ben);
+    let clock = FIRST;
+    const send = vi.fn(async (_reservation: Reservation) => false);
+    const deps: CompletionDeps = { repo, now: () => clock, sendConfirmation: send };
+    return {
+      repo,
+      ben,
+      send,
+      deps,
+      setClock: (at: string) => {
+        clock = at;
+      },
+      row: async () => (await repo.getReservation(BEN))!,
+    };
+  }
+
+  it("AC2: a send that reports nobody was told leaves the booking unmarked and keeps when it failed", async () => {
+    const w = await bookedWorld();
+
+    await formAndConfirm(w.deps, w.ben);
+
+    expect(w.send).toHaveBeenCalledOnce();
+    expect((await w.row()).confirmationSentAt).toBeUndefined();
+    expect((await w.row()).confirmationFailedAt).toBe(FIRST);
+  });
+
+  it("AC2: a send that throws is the same: unmarked, with the failure time kept", async () => {
+    const w = await bookedWorld();
+    w.send.mockRejectedValue(new Error("channel exploded"));
+
+    await formAndConfirm(w.deps, w.ben);
+
+    expect((await w.row()).confirmationSentAt).toBeUndefined();
+    expect((await w.row()).confirmationFailedAt).toBe(FIRST);
+  });
+
+  it("AC2: a second failing run at a later time leaves the first failure time unchanged", async () => {
+    const w = await bookedWorld();
+
+    await formAndConfirm(w.deps, w.ben);
+    w.setClock(LATER);
+    await formAndConfirm(w.deps, w.ben);
+
+    expect((await w.row()).confirmationFailedAt).toBe(FIRST);
+  });
+
+  it("AC2: a send that told the customer marks the booking, and records no failure", async () => {
+    const w = await bookedWorld();
+    w.send.mockResolvedValue(true);
+
+    await formAndConfirm(w.deps, w.ben);
+
+    expect((await w.row()).confirmationSentAt).toBeDefined();
+    expect((await w.row()).confirmationFailedAt).toBeUndefined();
   });
 });

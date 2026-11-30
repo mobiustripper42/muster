@@ -149,6 +149,38 @@ describe("checkIntegrity", () => {
     });
   });
 
+  it("AC1: cancelling a phone booking nobody paid for leaves the report green", async () => {
+    const repo = await seedSpine();
+    const id = asId<"ReservationId">("resv-phone");
+    await repo.saveReservation({
+      id,
+      eventId: null,
+      source: "admin",
+      customerName: "Phone Caller",
+      partySize: 2,
+      status: "pending",
+    });
+    expect(await repo.cancelPendingIfUnpaid(id, "operator", NOW)).toBe(true);
+    const report = await checkIntegrity(repo);
+    expect(report.violations).toEqual([]);
+  });
+
+  it("AC2: a cancelled web booking that has lost its trip is still a violation", async () => {
+    const repo = await seedSpine();
+    await repo.saveReservation({
+      id: asId<"ReservationId">("resv-lost-trip"),
+      eventId: null,
+      source: "muster",
+      customerName: "Paid Then Cancelled",
+      partySize: 2,
+      status: "cancelled",
+    });
+    const report = await checkIntegrity(repo);
+    expect(report.violations.map(({ entity, id, ref }) => ({ entity, id, ref }))).toEqual([
+      { entity: "reservation", id: "resv-lost-trip", ref: "eventId" },
+    ]);
+  });
+
   it("an empty store is trivially intact", async () => {
     const report = await checkIntegrity(new InMemoryRepository());
     expect(report.ok).toBe(true);

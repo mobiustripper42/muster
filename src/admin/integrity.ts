@@ -107,10 +107,13 @@ export async function checkIntegrity(repo: Repository): Promise<IntegrityReport>
     // Null on a `pending` row is the contract (§2.8.2) — nothing to resolve, not a miss, and
     // the report must not go red because somebody is mid-checkout (§2.8.10). Null on any
     // other status is a write bug: confirm sets `eventId` in the same write as `booked`, and
-    // cancel keeps it. Named by status, not `!== "pending"` (§2.8.1).
+    // cancel keeps it — except on a phone booking nobody paid for. Its source flips from `admin`
+    // to `muster` in the write that books it, so a cancelled row still marked `admin` was never
+    // paid and never had a trip: null is its contract too. Named by status, not
+    // `!== "pending"` (§2.8.1).
     if (r.eventId !== null) {
       miss(eventIds, "reservation", r.id, "eventId", r.eventId);
-    } else if (r.status === "booked" || r.status === "cancelled") {
+    } else if (r.status === "booked" || (r.status === "cancelled" && r.source !== "admin")) {
       v.push({ entity: "reservation", id: r.id, ref: "eventId", missingId: `(null on a ${r.status} row)` });
     }
   }

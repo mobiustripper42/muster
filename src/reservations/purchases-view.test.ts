@@ -22,6 +22,7 @@ import {
   type PurchasesInput,
   type StateFilter,
 } from "./purchases-view.js";
+import { PAYMENT_WINDOW_MINUTES } from "./pending.js";
 
 const TAX = 725;
 
@@ -77,6 +78,14 @@ const payment = (id: string, resv: string, over: Partial<Payment> = {}): Payment
 /** Wednesday 2026-10-21, noon EDT — the list's clock. */
 const NOW = "2026-10-21T16:00:00.000Z";
 
+/** `minutes` before `iso`, as ISO-8601 UTC. */
+const minutesBefore = (iso: string, minutes: number): string =>
+  new Date(Date.parse(iso) - minutes * 60_000).toISOString();
+
+/** A web checkout reserved this long before `NOW` is still at the card form: halfway through its
+ *  payment window, whatever the window is set to. */
+const IN_WINDOW = minutesBefore(NOW, PAYMENT_WINDOW_MINUTES / 2);
+
 const build = (over: Partial<PurchasesInput> = {}) =>
   buildPurchaseRows({
     reservations: [reservation("r1")],
@@ -129,7 +138,9 @@ describe("payment state", () => {
     // Before 14.3 `stateOf` returned `cancelled` for any status that was not `booked`, so a
     // checkout in flight would have shown the operator **Cancelled**. It is not `unpaid` either:
     // that word is a BOOKED row whose payment never landed — a different problem.
-    const rows = build({ reservations: [reservation("r1", { status: "pending", eventId: null })] });
+    const rows = build({
+      reservations: [reservation("r1", { status: "pending", eventId: null, reservedAt: IN_WINDOW })],
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.state).toBe("pending");
     // No event yet (§2.8.2) ⇒ no departure.
@@ -379,7 +390,7 @@ describe("an operator's phone booking (issue #1082 part C)", () => {
   });
 
   it("a web checkout in flight gets its trip from the row too, instead of a dash", () => {
-    const { invoice: _none, ...web } = phone("w1", { source: "muster" });
+    const { invoice: _none, ...web } = phone("w1", { source: "muster", reservedAt: IN_WINDOW });
     const [row] = build({ reservations: [web], eventsById: new Map() });
     expect(row).toMatchObject({ state: "pending", date: "2026-10-21", time: "15:30" });
   });
@@ -388,6 +399,47 @@ describe("an operator's phone booking (issue #1082 part C)", () => {
     const rows = build({ reservations: [phone("p1"), phone("p2"), reservation("r1")] });
     expect(stateCounts(rows)).toMatchObject({ all: 3, awaiting: 2, unpaid: 1 });
     expect(filterByState(rows, "awaiting").map((r) => r.reservationId).sort()).toEqual(["p1", "p2"]);
+  });
+});
+
+// ── issue #1243: a pending row is listed only while it is live ───────────────────────────
+
+describe("issue #1243 — a checkout the customer walked away from", () => {
+  /** A web checkout on a slot of its own, no Event yet. */
+  const web = (over: Partial<Reservation> = {}): Reservation =>
+    reservation("w1", {
+      eventId: null,
+      source: "muster",
+      status: "pending",
+      customerName: "Dana Quint",
+      vesselId: asId<"VesselId">("v1"),
+      date: "2026-10-23",
+      time: "15:30",
+      ...over,
+    });
+
+  it("AC3: a web checkout whose payment window has run out is not on the list", () => {
+    const rows = build({
+      reservations: [reservation("r1"), web({ reservedAt: minutesBefore(NOW, PAYMENT_WINDOW_MINUTES + 1) })],
+    });
+    expect(rows.map((r) => r.reservationId)).toEqual(["r1"]);
+  });
+
+  it("AC4: a web checkout still inside its window reads as pending", () => {
+    const rows = build({ reservations: [web({ reservedAt: IN_WINDOW })], eventsById: new Map() });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ reservationId: "w1", state: "pending" });
+  });
+
+  it("AC5: a phone booking waiting on payment stays on the list however old it is", () => {
+    // A phone booking carries no reserved time (`operator-booking.ts`), and `web` sets none.
+    const phone = web({ source: "admin" });
+    expect(phone.reservedAt).toBeUndefined();
+    for (const now of [NOW, "2027-10-21T16:00:00.000Z"]) {
+      const rows = build({ reservations: [phone], eventsById: new Map(), now });
+      expect(rows, now).toHaveLength(1);
+      expect(rows[0], now).toMatchObject({ reservationId: "w1", state: "awaiting" });
+    }
   });
 });
 
@@ -542,7 +594,9 @@ describe("issue #1142 — what a booking still owes", () => {
     });
     const slot = { eventId: null, date: "2026-10-23", time: "15:30", vesselId: asId<"VesselId">("v1") };
     const webPending = build({
-      reservations: [reservation("r1", { ...slot, source: "muster", status: "pending", invoice: FROZEN })],
+      reservations: [
+        reservation("r1", { ...slot, source: "muster", status: "pending", reservedAt: IN_WINDOW, invoice: FROZEN }),
+      ],
       eventsById: new Map(),
     });
     expect(balancePaid[0]!.state).toBe("paid");

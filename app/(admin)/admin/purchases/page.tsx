@@ -69,7 +69,7 @@ const STATES: { key: StateFilter; label: string }[] = [
   // stays a worklist that shrinks rather than an archive that only grows.
   { key: "disputed", label: "Disputed" },
   // A checkout in flight (14.3, SPEC §2.8.10). Its own entry so it never reads as Cancelled or
-  // Unpaid; nothing writes one until 14.4, so it counts zero until then.
+  // Unpaid. Only a checkout still inside its payment window counts: a lapsed one is not listed.
   { key: "pending", label: "Pending" },
   { key: "cancelled", label: "Cancelled" },
 ];

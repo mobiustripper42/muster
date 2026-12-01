@@ -24,8 +24,8 @@
  * Money follows the existing authorities, never a local recompute: fare and tax are the
  * amounts frozen on the booking's invoice (`frozenMoney`, issue #1241), and the residual is
  * `balanceOwedCents` (the ONE balance authority, DEC-107). Gratuity is read
- * from `Gratuity` rows (DEC-124) — crew money, tax- and fee-exempt, deliberately outside the
- * fare and outside the balance.
+ * from `Gratuity` rows (DEC-124) — crew money, not taxed (the service fee is charged on it,
+ * DEC-196), deliberately outside the fare and outside the balance.
  */
 
 import type {

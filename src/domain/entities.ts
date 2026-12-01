@@ -378,8 +378,8 @@ export interface Offering {
    * checkout, typically required; `post` via the booking link, not required). Replaces the
    * flat `gratuityTiersBps`/`gratuityDefaultBps` pair (migrated into a `pre` entry).
    * Optional/absent ⇒ the code defaults (`GRATUITY_KINDS_DEFAULT`: pre required + post
-   * optional, tiers 15/20/25%). Gratuity is first-class crew money — tax/fee-EXEMPT, keyed
-   * by kind, deliberately NOT an add-on.
+   * optional, tiers 15/20/25%). Gratuity is first-class crew money — not taxed, and the
+   * service fee is charged on it (DEC-196) — keyed by kind, deliberately NOT an add-on.
    */
   gratuityKinds?: GratuityKindConfig[];
   /**
@@ -482,8 +482,8 @@ export interface AddOn {
 export type GratuityKind = "pre" | "post";
 
 /**
- * One collected gratuity (DEC-124). **Crew money, NOT revenue** — tax- and service-fee-exempt,
- * charged in full (never deposit-split), and it routes to crew via the per-event pool that the
+ * One collected gratuity (DEC-124). **Crew money, NOT revenue** — not taxed, and the service fee
+ * is charged on it (DEC-196); charged in full (never deposit-split), and it routes to crew via the per-event pool that the
  * 12.3b payroll report splits across the event's assigned crew. Linked to BOTH the `event`
  * (the split grain) and the `reservation` (post-trip attach + cancel exclusion). The `id` is
  * deterministic from the Stripe session (`grat_${kind}_${sessionId}`) so a re-delivered webhook

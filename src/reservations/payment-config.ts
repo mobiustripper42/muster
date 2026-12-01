@@ -29,7 +29,8 @@ export interface PaymentConfig {
   /** The deposit a customer may pay now instead of the whole quote, in cents — one fixed number,
    *  not a percent (issue #1250, `docs/SPEC.md §2.8.4d`). Stored as `payment.deposit_cents`. */
   depositCents: number;
-  /** Sales-tax rate in BASIS POINTS (725 = 7.25%) — integer, float-free (DEC-112). Ohio. */
+  /** Sales-tax rate in BASIS POINTS (725 = 7.25%) — integer, float-free (DEC-112). The rate is
+   *  the `payment.tax_rate_bps` setting; the default below is only the fallback when it is absent. */
   taxRateBps: number;
   /** Service fee in BASIS POINTS (300 = 3%) on everything but tax — fare, extras, insurance and the
    *  tip (DEC-196); untaxed. Formerly the fare only (DEC-134). */
@@ -53,7 +54,7 @@ export interface PaymentConfig {
  */
 export const PAYMENT_CONFIG_DEFAULTS: PaymentConfig = {
   depositCents: 10000,
-  taxRateBps: 725, // Ohio state sales tax 7.25% (operator-adjustable)
+  taxRateBps: 725, // the fallback when `payment.tax_rate_bps` is not set; the setting is the rate
   serviceFeeBps: 300, // 3% of everything but tax (operator-adjustable), untaxed (DEC-196)
   balanceDueDaysBeforeEvent: 30,
   balanceReleaseDaysBeforeEvent: 21,
@@ -225,9 +226,9 @@ export function balanceOwedCents(
 ): number {
   const total = fareAndTaxCents(invoice);
   // Net the GRATUITY, the SERVICE FEE and the INSURANCE out of each amount taken (DEC-124 /
-  // DEC-134 / 16.8): the tip is crew money, the fee a one-shot surcharge, insurance a flat
-  // untaxed $30 — none is part of fare+tax, so counting any as "paid toward balance" would
-  // under-charge a deposit booking's balance.
+  // DEC-196 / 16.8): the tip is crew money, the fee a one-shot surcharge, insurance a flat
+  // $30 with its own tax (`flexCarveOutCents`) — none is part of fare + the fare's tax, so
+  // counting any as "paid toward balance" would under-charge a deposit booking's balance.
   //
   // A refunded row still counts, at its gross amount: a refund lowers the price and the amount
   // paid together, so it never re-opens the balance (issue #841). Only a row that took no money

@@ -2,11 +2,9 @@
  * Fake / log channel adapter (DEC-MSG-3 — adapter #1, permanent test infra).
  *
  * NOT a throwaway: this is how the seat + reliability state machine gets driven
- * deterministically in tests and how the magic link gets "delivered" in dev (the
- * link is logged, not emailed — real transactional email is deferred, DEC-020).
- * `send` records the message instead of transmitting it; tests/dev read `sent`
- * to assert what would have gone out (and to pull the magic link a dev needs to
- * click). Inbound replies are not this adapter's job — they re-enter through the
+ * deterministically in tests. `send` records the message instead of transmitting
+ * it; tests read `sent` to assert what would have gone out. Inbound replies are
+ * not this adapter's job — they re-enter through the
  * ask loop's `recordResponseAndConfirm` (a winning "in" auto-confirms, DEC-061;
  * the port is outbound-only by design).
  *

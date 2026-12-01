@@ -1816,9 +1816,11 @@ Tips reach crew through the payroll report. **Crew cannot currently see the tip 
 are tipped in cash or Venmo when it happens after the fact. This was built and was removed in 15.18;
 see 2.8.14 for what went and on what terms.
 
-**Nothing else is created at checkout.** A customer record, a booking code, and any confirmation
-message belong to confirm, not to the pending write. Anyone who can reach the checkout form can create
-a pending reservation; nothing durable and nothing outbound may hang off that.
+**Little else is created at checkout.** The pending write makes the pending reservation, rows in its
+trail, and at Stripe the payment and, for a deposit, the customer the card is saved to. A customer
+record, a booking code, and any confirmation message belong to confirm. Anyone who can reach the
+checkout form can create a pending reservation, so nothing is sent to anyone from it. The exception is
+an operator's booking, which sends the payment link when it is written (2.10.6).
 
 **2.8.4c What comes back when a booking is cancelled.**
 
@@ -2141,9 +2143,11 @@ The link between a payment and a reservation is the payment's id, **recorded aga
 step 4. Confirm finds the reservation by looking that id up. Nothing we read comes out of the payment
 object except its id and its status.
 
-**A reservation has many payment ids over its life, not one.** A declined card followed by a retry, or
-a tip change, creates a second payment against the same reservation (2.8.7). Both ids stay recorded and
-both resolve to that reservation — **a superseded payment that later succeeds must still be findable.**
+**A reservation can have more than one payment id over its life.** A retry normally reuses the payment
+the checkout already has, with its amount updated (2.8.8). A second payment is made only when the first
+cannot be offered again: Stripe was down or timed out when asked about it, Stripe refused the new
+amount, or the customer switched between deposit and pay in full. Every id stays recorded and resolves
+to that reservation — **a superseded payment that later succeeds must still be findable.**
 One overwritable column loses the first id and turns a late success into an unrecognisable charge.
 
 Only **booking** payments are recorded this way. The balance charge (2.8.10) is a payment against a
@@ -2266,8 +2270,8 @@ rows that turn on one — abandonment, and a payment landing after expiry — do
 
 | What happens | What we do |
 |---|---|
-| Card declined, customer retries | Same reservation, same boat, **reserved time not touched** — otherwise a session parks a hull indefinitely by resubmitting. A new payment against the same row, its id recorded alongside the first (2.8.5). |
-| Customer changes the tip and retries | The amount changes, so the money is re-frozen and a new payment is created against the same reservation. |
+| Card declined, customer retries | Same reservation, same boat, **reserved time not touched** — otherwise a session parks a hull indefinitely by resubmitting. The same payment is offered again (2.8.5). |
+| Customer changes the tip and retries | The amount changes, so the money is re-frozen and the same payment's amount is updated to match. |
 | Stripe reports the payment failed | **Nothing. The row stays `pending` until its window runs out.** A declined card *is* a failed payment and the customer is usually about to try another one. Failure is not abandonment; only the clock tells them apart. |
 | Customer abandons checkout | The window passes and the boat returns to the calendar (2.8.8). |
 | Webhook is late | The success page already confirmed it. Nothing to do. |
@@ -2469,9 +2473,10 @@ customer their good link is dead.
 and the after-trip tip, so there is no expiry policy — and the column exists so that having one
 later is a value rather than a migration.
 
-**The code never travels in the address bar.** The operator's copy of it renders only on the
-single screen immediately following a reissue, and the page re-reads it on the server. A
-credential in a query string lands in browser history and in every access log that keeps one.
+**The code is the path of the customer's pages and is never in an admin address.** A customer's
+link is `/b/<code>`, and every redirect on it stays on that path, never a query pair. In production
+the operator's copy of the link renders only on the single screen immediately following a reissue,
+and the page re-reads it on the server, so no admin address carries a customer's code.
 
 **2.8.12 The manage page.**
 
@@ -3234,6 +3239,9 @@ de-prioritized fast-follow whose only job is reliable push, never the participat
   *responding, viewing, and self-serve sign-in*, never signup.
 - **Admin (Eric): a real authenticated login.** Lower-stakes to specify (one trusted operator);
   the load-bearing decision is the crew side. Exact admin auth mechanism is a build-phase detail.
+- **Customers: no login.** A customer holds links, and each link is the key: the booking link
+  (2.8.11), the payment link (2.10.6) and the trip link for waivers
+  (`docs/design/check-in-and-waivers.md` §7). Whoever has the link has what it opens.
 
 ## 3.3 The cancel cascade (admin-facing)
 
@@ -3244,9 +3252,8 @@ de-prioritized fast-follow whose only job is reliable push, never the participat
 When Eric cancels a shift from the At-Risk board (§2.5), **cancel is never "delete the shift"** —
 it is a fan-out of money + comms across every booking the shift carried. For **each booking**:
 
-1. **Compute the refund** via policy — `refund_owed = policy(who_cancelled, when_cancelled,
-   amount_paid, trip_terms)`. A **function, not a hardcoded rule** (same policy/mechanism philosophy
-   as the oracle), tenant-configurable.
+1. **Compute the refund** from the published terms (2.8.4c): who cancelled, when, and what was paid.
+   The terms are BrewBoat's and are written in code, not a setting.
 2. **Operator-initiated cancel** (this is always the at-risk case — Eric couldn't crew it) →
    **principled default = full refund.** Every crew-shortage cancellation costs real money — which is
    itself the incentive for the crew engine to work and keep the board empty.

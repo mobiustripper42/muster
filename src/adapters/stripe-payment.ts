@@ -369,8 +369,10 @@ export class StripePaymentPort implements PaymentPort {
   ): Promise<{ clientSecret: string; paymentIntentId: string }> {
     // The inline-Elements charge (12.5, DEC-134). Every intent allows cards alone, in code
     // (issue #1288, DEC-203): `allowed_payment_method_types` mirrors the deferred `Elements` mount
-    // client-side (`elementsOptions`), and the Dashboard decides nothing. The metadata (incl.
-    // `purpose`) is what the `payment_intent.succeeded` webhook books from.
+    // client-side (`elementsOptions`), and the Dashboard decides nothing. The metadata is the
+    // caller's, passed through as given. The booking charge sends none (15.6): the
+    // `payment_intent.succeeded` webhook books from the reservation the intent's id is recorded
+    // against (`docs/SPEC.md §2.8.5`), not from anything on the intent.
     const intent = await this.#stripe.paymentIntents.create({
       amount: input.amountCents,
       currency: input.currency,

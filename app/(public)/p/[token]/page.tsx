@@ -26,7 +26,7 @@ import { cancelledWasCharged, maskedPhone, payLinkMoney, payLinkStateAt } from "
 import type { PaymentConfig } from "@core/reservations/payment-config.js";
 import { cancellationTerms, REFUND_TIMING_LINE } from "@core/reservations/refund-terms.js";
 import { hasFlex } from "@core/reservations/booking-invoice.js";
-import { stripTrailingSlashes } from "@core/config/base-url.js";
+import { appBaseUrl } from "../../../lib/base-url";
 import { LockedWhilePaying, PaymentLockProvider } from "../../../../components/checkout/payment-lock";
 import { AppLink } from "../../../../components/ui/app-link";
 import { Notice } from "../../../../components/ui/notice";
@@ -126,7 +126,7 @@ export default async function PayPage({
   const guests = r.partySize ?? 0;
   const durationLabel = formatDuration(r.tripMinutes ?? offering?.tripLengthMinutes);
   const phone = r.phone ?? "";
-  const base = stripTrailingSlashes(process.env.APP_BASE_URL || "http://localhost:3000");
+  const base = appBaseUrl();
 
   return (
     <main className="min-h-screen bg-bg px-3 py-6 sm:px-4 sm:py-8">

@@ -236,7 +236,8 @@ test.describe("public /book/checkout", () => {
     await expect(page.getByText("· 2 guests")).toBeVisible();
 
     // Summary: fare · tip → crew · tax · fee · total (DEC-134 line items, honest about
-    // where money goes — the tip is exempt from tax + fee and the rows reflect that).
+    // where money goes — the tip is not taxed, the fee is charged on it (DEC-196), and the rows
+    // reflect that).
     // What the base covers, not the hull's capacity — 2 guests are inside the included 10, so
     // there are no extras and the fare is the flat base.
     await expect(page.getByText(`Fare — up to ${INCLUDED} guests`)).toBeVisible();

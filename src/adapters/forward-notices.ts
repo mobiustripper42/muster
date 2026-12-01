@@ -100,7 +100,7 @@ export async function forwardNotices(
       // say so — they turn up at the old call time.
               // **Never the error itself.** A `ChannelSendError`'s message carries the provider's
         // raw response body, and what we sent it was a crew member's 6-digit sign-in code
-        // or — until issue #1030 retires ask links — a live magic link. Credentials do not
+        // or a customer's booking link. Credentials do not
         // go in logs. That is the rule, not a judgement about whether Resend or Twilio
         // happen to echo request content back.
         //

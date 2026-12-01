@@ -111,7 +111,7 @@ export function verifySession(
 /**
  * Sliding-expiry helper: is a valid token close enough to expiry that the caller
  * should re-issue a fresh one this request? Keeps an active crew member logged in
- * without ever forcing a new magic link.
+ * without ever forcing a new sign-in code.
  */
 export function shouldRenew(
   session: Session,

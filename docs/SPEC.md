@@ -1546,6 +1546,7 @@ conflict: both end at a `Confirmed` seat via the same state machine.
 > **Amended by DEC-203 — 2.8.14: bank payment and Link join wallets as methods this surface does not take**
 > **Amended by DEC-204 — 2.8.4c: the cancel and its refund are one write, finished by the job; 2.8.7: the sold-out refund is a record**
 > **Amended by DEC-206 — 2.8.7: a payment on a cancelled booking, and a second payment on a paid one, are texted and refunded by hand**
+> **Amended by DEC-207 — 2.8.12: the page shows the booking its link opens and no other booking**
 <!-- /amended-by-dec -->
 
 > **The reservation payment path is being built from scratch (2026-08-23).** This section specifies it.
@@ -2481,7 +2482,7 @@ and the page re-reads it on the server, so no admin address carries a customer's
 **2.8.12 The manage page.**
 
 Before the trip it shows the trip and what is owed. After it, the receipt and the chance to tip
-the crew. It also offers add-to-calendar, book-again, and the contact's other trips.
+the crew. It also offers add-to-calendar and book-again. It shows the booking its link opens and no other booking.
 
 **The money comes from the same model the admin pane uses**, so the customer and the operator
 are never looking at two different totals for one booking.

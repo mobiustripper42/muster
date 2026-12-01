@@ -31,17 +31,6 @@ export interface LoadedBooking {
   payments: Payment[];
   gratuities: Gratuity[];
   shift: { shift: import("@core/domain/entities.js").Shift; seats: readonly Seat[] } | undefined;
-  /** The same contact's OTHER reservations (DEC-122 bearer-token loosening — one link surfaces
-   *  the contact's trips), listed and never linked (DEC-198, issue #1213). Empty when the
-   *  reservation has no `customerId`. Computed from the already-loaded lists — no extra reads. */
-  pastTrips: PastTrip[];
-}
-
-export interface PastTrip {
-  reservationId: string;
-  date: string;
-  time: string;
-  status: Reservation["status"];
 }
 
 /** What the presented code resolved to. */
@@ -115,32 +104,6 @@ export async function loadBookingByCode(
       shift = { shift: shiftRow, seats };
     }
 
-    // The contact's other trips — filtered from the already-loaded reservations + events, newest
-    // first (DEC-122's bearer-token loosening: one link surfaces the contact's trips).
-    //
-    // Rows only, never links: a row's link would be THAT booking's own live code, so one booking's
-    // code would open every booking of the same contact (DEC-198, issue #1213). This resolves no other
-    // booking's code, so none reaches the page or its server-component data.
-    const eventById = new Map(allEvents.map((e) => [String(e.id), e]));
-    const otherTrips = reservation.customerId
-      ? allReservations
-          .filter(
-            (x) =>
-              x.customerId &&
-              String(x.customerId) === String(reservation.customerId) &&
-              String(x.id) !== String(reservation.id),
-          )
-          .map((x) => ({ x, evt: eventById.get(String(x.eventId)) }))
-          .filter((row): row is { x: Reservation; evt: Event } => row.evt !== undefined)
-          .sort((a, b) => `${b.evt.date}${b.evt.time}`.localeCompare(`${a.evt.date}${a.evt.time}`))
-      : [];
-    const pastTrips: PastTrip[] = otherTrips.map(({ x, evt }) => ({
-      reservationId: String(x.id),
-      date: evt.date,
-      time: evt.time,
-      status: x.status,
-    }));
-
     return {
       kind: "ok",
       booking: {
@@ -152,7 +115,6 @@ export async function loadBookingByCode(
         payments,
         gratuities,
         shift,
-        pastTrips,
       },
     };
   } catch (e) {

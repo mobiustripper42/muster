@@ -65,7 +65,8 @@ export interface CheckoutCompleted {
  * Input for a raw PaymentIntent (12.5, DEC-134) — the inline-Elements twin of
  * `CreateCheckoutInput`: same money + metadata, but NO success/cancel URL (Elements confirms
  * client-side with a `return_url`) and no line-item label (there is no hosted page). The
- * webhook rebuilds the booking from `metadata` and uses the PaymentIntent id as the booking
+ * webhook finds the booking by the PaymentIntent id recorded against our row
+ * (`docs/SPEC.md §2.8.5`), not from `metadata`, and uses that id as the booking
  * idempotency key — exactly the session id's role on the hosted path.
  */
 export interface CreatePaymentIntentInput {
@@ -97,8 +98,8 @@ export interface CreatePaymentIntentInput {
    * the attempt ordinal, which dedupes two concurrent submits while leaving a later retry free to
    * mint.
    *
-   * Required rather than optional, on 15.6's argument about metadata: with one caller, "I sent
-   * nothing" belongs written at the call site rather than inferred from an absent key.
+   * Required rather than optional, on 15.6's argument about metadata: "I sent nothing"
+   * belongs written at each call site rather than inferred from an absent key.
    *
    * Never derived from the holder token — that is a possession credential, and a key travels to
    * the provider's logs.

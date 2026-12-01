@@ -2144,10 +2144,10 @@ step 4. Confirm finds the reservation by looking that id up. Nothing we read com
 object except its id and its status.
 
 **A reservation can have more than one payment id over its life.** A retry normally reuses the payment
-the checkout already has, with its amount updated (2.8.8). A second payment is made only when the first
+the checkout already has (2.8.8), with its amount updated. A second payment is made when the first
 cannot be offered again: Stripe was down or timed out when asked about it, Stripe refused the new
-amount, or the customer switched between deposit and pay in full. Every id stays recorded and resolves
-to that reservation — **a superseded payment that later succeeds must still be findable.**
+amount, the customer switched between deposit and pay in full, or that payment was already cancelled.
+Every id stays recorded and resolves to that reservation — **a superseded payment that later succeeds must still be findable.**
 One overwritable column loses the first id and turns a late success into an unrecognisable charge.
 
 Only **booking** payments are recorded this way. The balance charge (2.8.10) is a payment against a
@@ -2474,7 +2474,7 @@ and the after-trip tip, so there is no expiry policy — and the column exists s
 later is a value rather than a migration.
 
 **The code is the path of the customer's pages and is never in an admin address.** A customer's
-link is `/b/<code>`, and every redirect on it stays on that path, never a query pair. In production
+link is `/b/<code>`, and a redirect on it stays on that path: the code is never in a query pair. In production
 the operator's copy of the link renders only on the single screen immediately following a reissue,
 and the page re-reads it on the server, so no admin address carries a customer's code.
 

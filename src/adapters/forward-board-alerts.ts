@@ -132,8 +132,8 @@ export async function forwardBoardAlerts(
       // missed it is what the `sent` count cannot say, and it is how a dead number
       // gets found before the next at-risk shift.
               // **Never the error itself.** A `ChannelSendError`'s message carries the provider's
-        // raw response body, and what we sent it was a crew member's 6-digit sign-in code
-        // or a customer's booking link. Credentials do not
+        // raw response body, which may quote back what was sent. The channel also carries
+        // sign-in codes and booking links (not from this relay), and credentials do not
         // go in logs. That is the rule, not a judgement about whether Resend or Twilio
         // happen to echo request content back.
         //

@@ -386,7 +386,7 @@ export interface Offering {
    * Attached add-ons (#491) — references to first-class {@link AddOn} entities the offering
    * sells, picked by id from the shared catalog (`/admin/add-ons`), NOT defined inline. Mirrors
    * `vesselIds`. `required` is a GLOBAL property of the AddOn, not of this attachment. Taxed +
-   * fee'd as REVENUE, unlike gratuity. Optional/absent ⇒ none.
+   * fee'd as REVENUE; a gratuity is fee'd and not taxed (DEC-196). Optional/absent ⇒ none.
    */
   addOnIds?: AddOnId[];
 }
@@ -457,7 +457,7 @@ export interface BookingCode {
 }
 
 /**
- * A first-class sellable add-on (#491) — revenue, taxed + fee'd (the opposite of gratuity).
+ * A first-class sellable add-on (#491) — revenue, taxed + fee'd (a gratuity is fee'd, not taxed).
  * Its own entity (like {@link Vessel}/{@link Location}), edited once at `/admin/add-ons` and
  * ATTACHED to offerings by id (`Offering.addOnIds`). `type` is `"flat"` only for now; a text
  * discriminator so new pricing shapes are a value, not a migration (DEC-DATA-1 posture).

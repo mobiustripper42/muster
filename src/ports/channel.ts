@@ -34,8 +34,7 @@ export type MessageKind = "ask" | "magic_link" | "receipt" | "admin_alert" | "bo
 
 /**
  * How to reach the recipient. The adapter chooses what it needs (an SMS adapter
- * reads `phone`; an email/dev-stub reads `email`; a web-link adapter keys off
- * `crewMemberId` to mint a sign-in link).
+ * reads `phone`; an email adapter reads `email`).
  *
  * A discriminated union, NOT one shape with an optional `crewMemberId` (DEC-122):
  *  - `CrewRecipient` — the engine ALWAYS knows the crew member (records are

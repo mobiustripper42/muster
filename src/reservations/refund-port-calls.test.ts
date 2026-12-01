@@ -6,7 +6,9 @@
  * `refund` directly would skip all four steps and pass every behavioural test written for it, so
  * the check is on the source: any other file calling `.refund(` fails here.
  *
- * Defining `refund` on an adapter is not a call, and test files are not source.
+ * Defining `refund` on an adapter is not a call, and test files are not source. A `*.sandbox.ts` file
+ * is a test file too: `vitest.sandbox.config.ts` runs those against the real provider, and the refund
+ * cases there call the port's `refund` directly to ask Stripe what the key does (issue #1245).
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -19,13 +21,16 @@ const THE_ONE = "src/reservations/refund-payment.ts";
  *  before the bracket, so `payments\n  .refund(` is caught too. */
 const CALLS_REFUND = /\.\s*refund\s*\(/;
 
+/** A test file by its name: `*.test.ts(x)`, or `*.sandbox.ts(x)`, the suites run against a real provider. */
+const IS_TEST_FILE = /\.(test|sandbox)\.tsx?$/;
+
 /** Every non-test `.ts`/`.tsx` under a directory, recursively. */
 function sourcesUnder(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     const p = join(dir, entry);
     if (statSync(p).isDirectory()) out.push(...sourcesUnder(p));
-    else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) out.push(p);
+    else if (/\.tsx?$/.test(entry) && !IS_TEST_FILE.test(entry)) out.push(p);
   }
   return out;
 }
@@ -55,5 +60,13 @@ describe("the payment port's refund is called from one module (issue #1278)", ()
 
     expect(calls.filter((s) => !CALLS_REFUND.test(s))).toEqual([]);
     expect(notCalls.filter((s) => CALLS_REFUND.test(s))).toEqual([]);
+  });
+
+  it("issue #1245: a sandbox suite is a test file, and a file that only has one of those words in its name is source", () => {
+    const testFiles = ["refund-payment.test.ts", "stripe-payment.sandbox.ts", "pane.test.tsx"];
+    const source = ["refund-payment.ts", "sandbox.ts", "test-helpers.ts", "stripe-sandbox-client.ts"];
+
+    expect(testFiles.filter((f) => !IS_TEST_FILE.test(f))).toEqual([]);
+    expect(source.filter((f) => IS_TEST_FILE.test(f))).toEqual([]);
   });
 });

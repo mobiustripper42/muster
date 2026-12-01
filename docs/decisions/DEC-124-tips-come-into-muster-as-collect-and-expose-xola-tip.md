@@ -21,9 +21,9 @@ amends_spec:
 
 ## DEC-124: Muster reports its own tips; joining them to Xola's stays in the operator's tool
 
-A tip is crew money, not revenue. It is exempt from tax and from the service fee, and it
-reports as crew pay — which is why it is its own thing rather than an add-on, because an add-on
-is taxed and charged a fee like anything else sold.
+A tip is crew money, not revenue. It is exempt from tax (the service fee is charged on
+it, DEC-196), and it reports as crew pay — which is why it is its own thing rather than an add-on,
+because an add-on is taxed like anything else sold.
 
 For the whole overlap, tips exist in both systems. The tool that already does the split and
 emits the payroll file is the cheapest place to add a second reader, and building a parallel

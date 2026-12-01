@@ -53,8 +53,8 @@ export interface CheckoutQuote {
   defaultBps: number;
   /**
    * Cancellation insurance's price (16.8), undiscounted — what ticking the box adds. Every figure
-   * above leaves it out, the way they leave out the tip: it is untaxed, outside the fee and tip
-   * bases, so the screen adds it back on top (`totalsFor`).
+   * above leaves it out, the way they leave out the tip. It is taxed and in the fee base, outside
+   * the tip base (DEC-196), so the screen re-totals with it (`totalsFor`).
    */
   flexCents: number;
 }

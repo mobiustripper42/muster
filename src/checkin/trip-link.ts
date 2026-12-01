@@ -7,10 +7,10 @@
  * id (`docs/design/check-in-and-waivers.md` §7). It is public within the party, so it is stored as
  * it is and never revoked (operator, 2026-09-29).
  *
- * **8 characters of the booking-code alphabet** (`booking-code.ts`): 32^8 ≈ 1.1×10^12. Against the
- * 120-a-minute limit per address, and even with a thousand live trips, a guesser needs about a
- * billion tries per hit. The length has to hold on its own, because spreading guesses over many
- * addresses gets around a per-address limit.
+ * **8 characters of the booking-code alphabet** (`booking-code.ts`): 32^8 ≈ 1.1×10^12. With a
+ * thousand live trips, a guesser needs about a billion tries per hit. The 120-a-minute limit slows
+ * one address and not a guesser spread over many, so the length is the defence and the limit is
+ * not (capability A4, `docs/audit/2026-11-03-capability-urls.md`).
  */
 import { randomBytes } from "node:crypto";
 import type { Buffer } from "node:buffer";

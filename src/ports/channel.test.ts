@@ -26,8 +26,7 @@ describe("requireCrewId", () => {
  * The redaction the relays depend on (#902).
  *
  * The property under test is what it does NOT return. A crew member's 6-digit sign-in
- * code, and — until issue #1030 retires ask links — a live magic link, are what we hand
- * the provider; its error body may quote either back, and every `forward-*` relay writes
+ * code is among what we hand the provider; its error body may quote it back, and every `forward-*` relay writes
  * this string to a production log. So `describeSendFailure` is a security boundary that
  * happens to look like a formatting helper, and it gets tested like one.
  */

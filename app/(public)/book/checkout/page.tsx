@@ -41,7 +41,7 @@ import { Notice } from "../../../../components/ui/notice";
 import { getRepo } from "../../../lib/repo";
 import { logSwallowed } from "../../../lib/swallowed";
 import { CheckoutForm } from "./checkout-form";
-import { stripTrailingSlashes } from "@core/config/base-url.js";
+import { appBaseUrl } from "../../../lib/base-url";
 import { Card } from "../../../../components/ui/card";
 import { Recap } from "../../../../components/checkout/recap";
 
@@ -281,7 +281,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const location = locations.find((l) => String(l.id) === String(chosen.locationId));
   const durationLabel = formatDuration(chosen.tripLengthMinutes);
   const dateTimeLabel = `${formatShortDay(date)} · ${formatClock(time)}`;
-  const base = stripTrailingSlashes(process.env.APP_BASE_URL || "http://localhost:3000");
+  const base = appBaseUrl();
 
   return (
     <main className="min-h-screen bg-bg px-3 py-6 sm:px-4 sm:py-8">

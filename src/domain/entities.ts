@@ -386,7 +386,7 @@ export interface Offering {
    * Attached add-ons (#491) — references to first-class {@link AddOn} entities the offering
    * sells, picked by id from the shared catalog (`/admin/add-ons`), NOT defined inline. Mirrors
    * `vesselIds`. `required` is a GLOBAL property of the AddOn, not of this attachment. Taxed +
-   * fee'd as REVENUE, unlike gratuity. Optional/absent ⇒ none.
+   * fee'd as REVENUE; a gratuity is fee'd and not taxed (DEC-196). Optional/absent ⇒ none.
    */
   addOnIds?: AddOnId[];
 }
@@ -457,7 +457,7 @@ export interface BookingCode {
 }
 
 /**
- * A first-class sellable add-on (#491) — revenue, taxed + fee'd (the opposite of gratuity).
+ * A first-class sellable add-on (#491) — revenue, taxed + fee'd (a gratuity is fee'd, not taxed).
  * Its own entity (like {@link Vessel}/{@link Location}), edited once at `/admin/add-ons` and
  * ATTACHED to offerings by id (`Offering.addOnIds`). `type` is `"flat"` only for now; a text
  * discriminator so new pricing shapes are a value, not a migration (DEC-DATA-1 posture).
@@ -494,7 +494,7 @@ export interface Gratuity {
   eventId: EventId;
   reservationId: ReservationId;
   kind: GratuityKind;
-  /** Integer CENTS (DEC-112). Never taxed, never fee'd (DEC-124). */
+  /** Integer CENTS (DEC-112). Never taxed; the service fee is charged on it (DEC-196). */
   amountCents: number;
   /** Tier chosen, basis points — pre only (post is a free amount); provenance for the summary. */
   bps?: number;
@@ -854,18 +854,18 @@ export interface BookingInvoice {
    * booked Event must subtract it — `chargedFareCents` is the one way to.
    */
   discountCents?: number;
-  /** On fare + extras − discount. */
+  /** On fare + extras − discount, plus insurance (DEC-196). */
   taxCents: number;
   taxRateBps: number;
-  /** On fare + extras. */
+  /** On everything but tax: fare + extras − discount, plus insurance and the tip (DEC-196). */
   serviceFeeCents: number;
   serviceFeeBps: number;
-  /** The mandatory tier (DEC-124), on fare + extras. */
+  /** The mandatory tier (DEC-124), on fare + extras − discount. */
   gratuityCents: number;
   gratuityBps: number;
   /**
    * Cancellation insurance (16.8, SPEC §2.8.4a/§2.8.4c), undiscounted: `FLEX_INSURANCE_CENTS`
-   * when bought, absent when not. Untaxed and outside the fee and tip bases. Its presence is what
+   * when bought, absent when not. Taxed and in the fee base, outside the tip base (DEC-196). Its presence is what
    * the refund policy reads (`hasFlex`) — a comp that discounted it to $0 still has it. What was
    * actually charged for it is `flexChargedCents`, because the discount reaches it last.
    */
@@ -950,8 +950,8 @@ export interface Payment {
    */
   gratuityCents?: number;
   /**
-   * Service-fee portion of `amountCents`, cents (DEC-134, 12.5) — a one-shot surcharge on the
-   * fare, frozen at checkout and charged in full with the deposit. `balanceOwedCents` MUST net
+   * Service-fee portion of `amountCents`, cents (DEC-196, 12.5) — a one-shot surcharge on
+   * everything but tax, frozen at checkout and charged in full with the deposit. `balanceOwedCents` MUST net
    * this out like the gratuity, or a deposit booking's balance under-charges. Optional/absent
    * ⇒ 0 (a balance payment, or a pre-12.5 hosted booking).
    */

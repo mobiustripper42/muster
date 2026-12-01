@@ -119,7 +119,7 @@ export class EmailChannel implements ChannelPort {
       //
       // **The error's MESSAGE is deliberately not logged.** This is a `JSON.parse` failure,
       // whose message embeds the input it choked on — and the input is the provider's
-      // message resource, which carries the sent body, which carries a live magic link. The
+      // message resource, which carries the sent body, which can carry a sign-in code. The
       // error's TYPE is the part that is safe and is most of the signal anyway.
       logSwallowed(
         "email:send",

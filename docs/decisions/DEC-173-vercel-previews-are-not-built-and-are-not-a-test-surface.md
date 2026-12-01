@@ -5,7 +5,7 @@ title: "Vercel previews are not built, and are not a test surface"
 topic: "Deployment, infra & versioning"
 status: "active"
 date: "2026-09-15"
-ruling: "Only the `production` ref builds; every other branch is cancelled by a dashboard Ignored Build Step. The `VERCEL_ENV` dev-link gate is unchanged, but its preview branch is now unreachable, so local dev is the only place the minter is live."
+ruling: "Only the `production` ref builds; every other branch is cancelled by a dashboard Ignored Build Step. The dev-link session minter this once left live in local dev was deleted by DEC-174."
 claims:
   - kind: "file"
     target: ".claude/CLAUDE-context.md"
@@ -13,9 +13,6 @@ claims:
   - kind: "file"
     target: "app/lib/base-url.ts"
     note: "the preview branch, chosen by env vars not by the platform"
-  - kind: "file"
-    target: "app/(crew)/crew/dev-link/route.ts"
-    note: "DEC-057's gate; unchanged, local-only"
 supersedes:
   - DEC-057
 revisit_if: "A preview has a database again, or a promote needs a rehearsal local dev cannot give"

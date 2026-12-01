@@ -2,7 +2,7 @@
  * The channel port (DEC-MSG-3, DEC-020).
  *
  * One port, many adapters. Everything the engine sends a crew member — the ask,
- * a magic link, a receipt — leaves through `send`. The engine never knows or
+ * a sign-in code (the kind still named `magic_link`), a receipt — leaves through `send`. The engine never knows or
  * cares HOW it's delivered: that's the adapter's job, and adapters are swappable
  * without touching domain logic.
  *
@@ -34,8 +34,7 @@ export type MessageKind = "ask" | "magic_link" | "receipt" | "admin_alert" | "bo
 
 /**
  * How to reach the recipient. The adapter chooses what it needs (an SMS adapter
- * reads `phone`; an email/dev-stub reads `email`; a web-link adapter keys off
- * `crewMemberId` to mint a sign-in link).
+ * reads `phone`; an email adapter reads `email`).
  *
  * A discriminated union, NOT one shape with an optional `crewMemberId` (DEC-122):
  *  - `CrewRecipient` — the engine ALWAYS knows the crew member (records are
@@ -60,7 +59,7 @@ export type Recipient = CrewRecipient | GuestRecipient;
 
 /**
  * Narrow a recipient to its crew `crewMemberId` for a crew-relay send (the ask,
- * a magic link, a notice/ring). Throws — LOUD, never a silent `undefined` into a
+ * a sign-in code, a notice/ring). Throws — LOUD, never a silent `undefined` into a
  * minted link — if handed a guest recipient, which by construction never reaches
  * a crew branch (DEC-122). Turns the union's `CrewMemberId | undefined` back into
  * the `CrewMemberId` the crew adapters require.
@@ -72,7 +71,8 @@ export function requireCrewId(to: Recipient): CrewMemberId {
   return to.crewMemberId;
 }
 
-/** One outbound message. `link` carries a magic link or the ask's tap-in URL. */
+/** One outbound message. `link` is a plain link to the page the message is about; since issue
+ *  #1030 no crew or admin link carries a secret. */
 export interface OutboundMessage {
   to: Recipient;
   kind: MessageKind;
@@ -113,8 +113,8 @@ export interface ChannelPort {
  * The status is a **property**, not only a substring of the message, and that is the
  * whole reason this type exists. The relays that catch this error log it, and they
  * deliberately do not log the error's message: a provider's error body may quote back
- * what was sent, and what was sent is a crew member's 6-digit sign-in code or — until
- * issue #1030 retires ask links — a live magic link. Credentials do not go in logs,
+ * what was sent, and what was sent can be a crew member's 6-digit sign-in code or a
+ * customer's booking link. Credentials do not go in logs,
  * whether or not a given provider happens to echo.
  *
  * The status carries none of that and is the half worth having: `422` says somebody

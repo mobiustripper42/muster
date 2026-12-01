@@ -2413,7 +2413,10 @@ change. Any future rename touches crew money and must be treated accordingly.
 "cancelled" for any status that is not `booked`, so pending rows would render to the operator as
 **Cancelled**. The integrity report asserts every reservation's `eventId` resolves to a live event
 with no null branch, so it would go red whenever anyone is mid-checkout. The customers view, the
-at-risk board and block impact all read reservations and each has to say what it shows.
+at-risk board and block impact all read reservations and each has to say what it shows. Purchases lists a
+pending row only while it is live: a web checkout whose payment window has run out is not a purchase and is
+not listed (it is on `/admin/abandonment`), and a caller who walked away and then phones is booked by phone
+as usual. A null trip is the contract on a pending row and on a cancelled phone booking that was never paid.
 
 **The calendar shows a live pending row as `held`** — the same state a checkout hold rendered as,
 because to the operator it is the same fact: someone is at the checkout for this trip. The other

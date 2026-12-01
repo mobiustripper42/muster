@@ -19,6 +19,7 @@
 import { fmtDayHeader, windowParams, type Scope } from "../admin/date-window.js";
 import type { BalanceChargeAttempt, Event, Payment, Reservation } from "../domain/entities.js";
 import { balanceDueCents, countsAsPaid } from "./payment-config.js";
+import { isLivePending, pendingLiveSince } from "./pending.js";
 
 /**
  * The mockup shows three states (Paid / Deposit / Refunded). Real data needs two more:
@@ -31,8 +32,9 @@ import { balanceDueCents, countsAsPaid } from "./payment-config.js";
  *   A cancelled booking showing "Paid" reads like a live order.
  * - `pending` (14.3, SPEC §2.8.10) — a checkout in flight, money not yet taken. Its own word:
  *   it is not `cancelled` (nobody cancelled anything) and not `unpaid` (that is a BOOKED row
- *   whose payment never landed — a defect, where this is a state). Lapsed is not distinguishable
- *   here until the row carries a reserved time (14.4).
+ *   whose payment never landed — a defect, where this is a state). Only a checkout still inside
+ *   its payment window is listed; a lapsed one is skipped (issue #1243) and lives on
+ *   `/admin/abandonment`.
  * - `awaiting` (issue #1082 part C, SPEC §2.10.6) — an operator's phone booking, holding the boat
  *   until the customer pays the link. Not `pending`: that is a web checkout that lapses in minutes,
  *   where this holds until a person acts, and the operator works this list to chase it. Named for
@@ -218,8 +220,12 @@ function owedOf(
  */
 export function buildPurchaseRows(input: PurchasesInput): PurchaseRow[] {
   const rows: PurchaseRow[] = [];
+  const liveSince = pendingLiveSince(input.now);
   for (const r of input.reservations) {
     if (r.source !== "muster" && r.source !== "admin") continue;
+    // A checkout whose payment window ran out is not a purchase: nobody bought anything, and
+    // `/admin/abandonment` lists it. Skipped here, so the counts, the search and the cards agree.
+    if (r.status === "pending" && !isLivePending(r, liveSince)) continue;
 
     const event = input.eventsById.get(String(r.eventId));
     const payments = input.paymentsByReservation.get(String(r.id)) ?? [];

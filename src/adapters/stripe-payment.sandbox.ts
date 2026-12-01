@@ -29,6 +29,11 @@
  * Everything the APP runs goes through the port. Adding an events method to production code so a
  * test could read it would be the tail wagging the dog.
  *
+ * **The refund cases go around the port in two more places, though the port has both methods**
+ * (issue #1245): they read Stripe's list of refunds directly, so a case does not check the port's
+ * `refund` with the port's own `listRefunds`, and one case makes a refund directly, standing in for
+ * one pressed in the Stripe dashboard that Muster has not heard about.
+ *
  * **Not in `npm test` or `verify`**: the default include is `*.test.ts` and this is `*.sandbox.ts`.
  * It needs the network, it is rate-limited, and every run leaves objects in the sandbox account —
  * four paid test charges (one booking, one $50 bare intent, one $1 intent paid to read its card
@@ -264,14 +269,17 @@ if (!haveKeys) {
     const event = await eventFor(stripe, "payment_intent.succeeded", paymentIntentId, since);
     const { rawBody, signature } = signed(stripe, event);
     const result = await processBookingWebhook(deps, rawBody, signature);
+    // Every caller starts from a booked row: one that did not book fails here, by name, and not
+    // three steps later as a refund refused `not_booked`.
+    expect(result).toEqual({ handled: true, outcome: "booked" });
 
-    const rows = await repo.listPaymentsForReservation(pending.id);
-    return { repo, deps, alert, since, minted, pending, result, reservationId: pending.id, paymentIntentId, payments: rows };
+    const paymentRows = await repo.listPaymentsForReservation(pending.id);
+    return { repo, deps, alert, since, minted, pending, result, reservationId: pending.id, paymentIntentId, paymentRows };
   }
 
   describe("Stripe sandbox — the booking round trip (issue #1021)", () => {
     it("a booking paid by card books: the row flips, the Payment is written, the charge carries no metadata", async () => {
-      const { repo, alert, minted, pending, result, payments: rows } = await bookedWithRealCharge();
+      const { repo, alert, minted, pending, result, paymentRows: rows } = await bookedWithRealCharge();
 
       // What Stripe holds is what 15.6 said it should: nothing in metadata, and a description a
       // person can read in the dashboard.
@@ -607,7 +615,8 @@ if (!haveKeys) {
    *
    * Left to the fake, on purpose: a deposit booking's two charges (the split is arithmetic, and each
    * half is the one call AC1 makes), the sold-out refund (it sends through the same function), and a
-   * refund that fails at the bank later (Stripe's test card for it changes "after a few minutes").
+   * refund that fails at the bank later (Stripe's test card for it changes only after some minutes,
+   * with no stated limit).
    */
   describe("Stripe sandbox — refunds (issue #1245)", () => {
     const OPERATOR: RefundActor = { reason: "operator_refund", actorKind: "admin" };
@@ -680,7 +689,7 @@ if (!haveKeys) {
 
     it("AC3: a refund that reached Stripe before Muster wrote it down is found by the job, which sends no second one", async () => {
       const booked = await bookedWithRealCharge();
-      const [payment] = booked.payments;
+      const [payment] = booked.paymentRows;
 
       // Steps 1 and 2 of a refund, then the break: the record and its leg are written, Stripe made
       // the refund, and nothing after that was saved.

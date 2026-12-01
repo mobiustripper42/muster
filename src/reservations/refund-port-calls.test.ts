@@ -7,11 +7,12 @@
  * the check is on the source: any other file calling `.refund(` fails here.
  *
  * Defining `refund` on an adapter is not a call, and test files are not source. A `*.sandbox.ts` file
- * is a test file too: `vitest.sandbox.config.ts` runs those against the real provider, and the refund
- * cases there call the port's `refund` directly to ask Stripe what the key does (issue #1245).
+ * under `src/` is a test file too: `vitest.sandbox.config.ts` runs exactly those against the real
+ * provider, and the refund cases there call the port's `refund` directly to ask Stripe what the key
+ * does (issue #1245). A file of that name anywhere else is run by nothing, so it is source.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
@@ -21,8 +22,12 @@ const THE_ONE = "src/reservations/refund-payment.ts";
  *  before the bracket, so `payments\n  .refund(` is caught too. */
 const CALLS_REFUND = /\.\s*refund\s*\(/;
 
-/** A test file by its name: `*.test.ts(x)`, or `*.sandbox.ts(x)`, the suites run against a real provider. */
-const IS_TEST_FILE = /\.(test|sandbox)\.tsx?$/;
+/** A test file: `*.test.ts(x)` anywhere, or `*.sandbox.ts` under `src/`, which is what
+ *  `vitest.sandbox.config.ts` includes. Takes a path relative to the repo root. */
+function isTestFile(path: string): boolean {
+  if (/\.test\.tsx?$/.test(path)) return true;
+  return /\.sandbox\.ts$/.test(path) && path.split(sep)[0] === "src";
+}
 
 /** Every non-test `.ts`/`.tsx` under a directory, recursively. */
 function sourcesUnder(dir: string): string[] {
@@ -30,7 +35,7 @@ function sourcesUnder(dir: string): string[] {
   for (const entry of readdirSync(dir)) {
     const p = join(dir, entry);
     if (statSync(p).isDirectory()) out.push(...sourcesUnder(p));
-    else if (/\.tsx?$/.test(entry) && !IS_TEST_FILE.test(entry)) out.push(p);
+    else if (/\.tsx?$/.test(entry) && !isTestFile(relative(ROOT, p))) out.push(p);
   }
   return out;
 }
@@ -62,11 +67,23 @@ describe("the payment port's refund is called from one module (issue #1278)", ()
     expect(notCalls.filter((s) => CALLS_REFUND.test(s))).toEqual([]);
   });
 
-  it("issue #1245: a sandbox suite is a test file, and a file that only has one of those words in its name is source", () => {
-    const testFiles = ["refund-payment.test.ts", "stripe-payment.sandbox.ts", "pane.test.tsx"];
-    const source = ["refund-payment.ts", "sandbox.ts", "test-helpers.ts", "stripe-sandbox-client.ts"];
+  it("issue #1245: a sandbox suite under src/ is a test file, and one anywhere else is source", () => {
+    const at = (...parts: string[]) => parts.join(sep);
+    const testFiles = [
+      at("src", "reservations", "refund-payment.test.ts"),
+      at("src", "adapters", "stripe-payment.sandbox.ts"),
+      at("components", "admin", "pane.test.tsx"),
+    ];
+    const source = [
+      at("src", "reservations", "refund-payment.ts"),
+      at("src", "adapters", "sandbox.ts"),
+      at("src", "adapters", "stripe-sandbox-client.ts"),
+      at("src", "adapters", "pane.sandbox.tsx"),
+      at("app", "lib", "refund.sandbox.ts"),
+      at("db", "refund.sandbox.ts"),
+    ];
 
-    expect(testFiles.filter((f) => !IS_TEST_FILE.test(f))).toEqual([]);
-    expect(source.filter((f) => IS_TEST_FILE.test(f))).toEqual([]);
+    expect(testFiles.filter((f) => !isTestFile(f))).toEqual([]);
+    expect(source.filter((f) => isTestFile(f))).toEqual([]);
   });
 });

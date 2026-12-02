@@ -18,20 +18,28 @@
  *
  * **What it cannot cover, by Stripe's design:** the browser. The Payment Element blocks automation
  * (`docs.stripe.com/automated-testing`), so the card form and 3DS stay a hand test. Also not here:
- * which events a deployed endpoint is subscribed to, refunds, disputes, and the Postgres adapter
- * (the flip itself is covered by the repository contract suite). The round trip's reservation lives
- * in an in-memory repository and is gone when the run ends; only the Stripe objects persist.
+ * which events a deployed endpoint is subscribed to, disputes, a refund that fails at the bank later
+ * (the refund cases at the foot of this file say which refunds are here and which are left to the
+ * fake), and the Postgres adapter (the flip itself is covered by the repository contract suite). The
+ * round trip's reservation lives in an in-memory repository and is gone when the run ends; only the
+ * Stripe objects persist.
  *
  * **The raw SDK is used only where the port has no method**: confirming a payment (the customer's
  * browser does that in production) and reading events (Stripe's own record of what it received).
  * Everything the APP runs goes through the port. Adding an events method to production code so a
  * test could read it would be the tail wagging the dog.
  *
+ * **The refund cases go around the port in two more places, though the port has both methods**
+ * (issue #1245): they read Stripe's list of refunds directly, so a case does not check the port's
+ * `refund` with the port's own `listRefunds`, and one case makes a refund directly, standing in for
+ * one pressed in the Stripe dashboard that Muster has not heard about.
+ *
  * **Not in `npm test` or `verify`**: the default include is `*.test.ts` and this is `*.sandbox.ts`.
  * It needs the network, it is rate-limited, and every run leaves objects in the sandbox account —
  * four paid test charges (one booking, one $50 bare intent, one $1 intent paid to read its card
  * back, one $1 deposit paid to save its card), two $1 off-session balance charges and six cancelled
- * $1 intents. The provider customers
+ * $1 intents. The refund cases add five paid test charges (four bookings and one $1 intent) and six
+ * refunds on them (issue #1245). The provider customers
  * the deposit and balance cases create are deleted at the end of each case (issues #1250, #1254).
  * `vitest.sandbox.config.ts` runs it. Folded in from the standalone `db:stripe:cancel` script.
  *
@@ -48,6 +56,13 @@ import type { Offering, Vessel } from "../domain/entities.js";
 import { asId } from "../domain/ids.js";
 import { processBookingWebhook, type WebhookDeps } from "../reservations/booking-webhook.js";
 import { createDeparturePaymentIntent } from "../reservations/create-departure-payment-intent.js";
+import {
+  finishUnfinishedRefunds,
+  REFUND_TAKEOVER_AFTER_MS,
+  refundReservation,
+  type RefundActor,
+  type RefundDeps,
+} from "../reservations/refund-payment.js";
 
 // Vitest loads only `VITE_`-prefixed variables on its own.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -130,16 +145,39 @@ async function payWithTestCard(stripe: Stripe, paymentIntentId: string): Promise
  *
  * Polled because event creation is asynchronous to the call that caused it; in practice it is there
  * on the first or second read. Filtered by `created` so the scan stays inside this run's events.
+ *
+ * A `charge.refunded` event is about a charge, not an intent, so it is matched on the charge's
+ * `payment_intent`. Stripe writes one per refund, each carrying the charge's refunded total at that
+ * moment, so the caller names the total it is waiting for.
  */
 async function eventFor(
   stripe: Stripe,
   type: "payment_intent.created" | "payment_intent.succeeded",
   paymentIntentId: string,
   sinceUnix: number,
+): Promise<Stripe.Event>;
+async function eventFor(
+  stripe: Stripe,
+  type: "charge.refunded",
+  paymentIntentId: string,
+  sinceUnix: number,
+  amountRefundedCents: number,
+): Promise<Stripe.Event>;
+async function eventFor(
+  stripe: Stripe,
+  type: "payment_intent.created" | "payment_intent.succeeded" | "charge.refunded",
+  paymentIntentId: string,
+  sinceUnix: number,
+  amountRefundedCents?: number,
 ): Promise<Stripe.Event> {
+  const isOurs = (e: Stripe.Event): boolean => {
+    if (type !== "charge.refunded") return (e.data.object as Stripe.PaymentIntent).id === paymentIntentId;
+    const charge = e.data.object as Stripe.Charge;
+    return charge.payment_intent === paymentIntentId && charge.amount_refunded === amountRefundedCents;
+  };
   for (let attempt = 0; attempt < 15; attempt++) {
     const page = await stripe.events.list({ type, created: { gte: sinceUnix }, limit: 100 });
-    const hit = page.data.find((e) => (e.data.object as Stripe.PaymentIntent).id === paymentIntentId);
+    const hit = page.data.find(isOurs);
     if (hit) return hit;
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -196,46 +234,65 @@ if (!haveKeys) {
       ...extra,
     });
 
+  /**
+   * A booked real charge: a checkout started through the app's own code, paid with Stripe's test
+   * card, and booked by Stripe's own `payment_intent.succeeded` event. The booking round trip asserts
+   * on every step of it; the refund cases start from where it ends (issue #1245).
+   *
+   * `pending` is the reservation as it read BEFORE the card was charged, and `minted` the intent as
+   * Stripe held it then.
+   */
+  async function bookedWithRealCharge() {
+    const since = sinceNow();
+    const repo = await seededRepo();
+    const { deps, alert } = makeDeps(repo, payments);
+
+    const start = await createDeparturePaymentIntent(
+      repo,
+      payments,
+      {
+        offeringId: OFF, date: DATE, time: TIME, guestCount: 4, gratuityBps: 2000,
+        customerName: "Round Trip", phone: "+12165550148",
+        // A fresh holder per run: the idempotency key is derived from the row id, which is
+        // random, so reruns never collide with an earlier run's intent.
+        holderToken: randomUUID().replaceAll("-", ""),
+      },
+      now,
+    );
+    if (!start.ok) throw new Error(`checkout refused: ${start.reason}`);
+    const paymentIntentId = start.paymentIntentId;
+    const minted = await stripe.paymentIntents.retrieve(paymentIntentId);
+    const pending = await repo.getReservationByPaymentIntentId(paymentIntentId);
+    if (!pending) throw new Error(`the checkout wrote no reservation for ${paymentIntentId}`);
+
+    await payWithTestCard(stripe, paymentIntentId);
+    const event = await eventFor(stripe, "payment_intent.succeeded", paymentIntentId, since);
+    const { rawBody, signature } = signed(stripe, event);
+    const result = await processBookingWebhook(deps, rawBody, signature);
+    // Every caller starts from a booked row: one that did not book fails here, by name, and not
+    // three steps later as a refund refused `not_booked`.
+    expect(result).toEqual({ handled: true, outcome: "booked" });
+
+    const paymentRows = await repo.listPaymentsForReservation(pending.id);
+    return { repo, deps, alert, since, minted, pending, result, reservationId: pending.id, paymentIntentId, paymentRows };
+  }
+
   describe("Stripe sandbox — the booking round trip (issue #1021)", () => {
     it("a booking paid by card books: the row flips, the Payment is written, the charge carries no metadata", async () => {
-      const since = sinceNow();
-      const repo = await seededRepo();
-      const { deps, alert } = makeDeps(repo, payments);
-
-      const start = await createDeparturePaymentIntent(
-        repo,
-        payments,
-        {
-          offeringId: OFF, date: DATE, time: TIME, guestCount: 4, gratuityBps: 2000,
-          customerName: "Round Trip", phone: "+12165550148",
-          // A fresh holder per run: the idempotency key is derived from the row id, which is
-          // random, so reruns never collide with an earlier run's intent.
-          holderToken: randomUUID().replaceAll("-", ""),
-        },
-        now,
-      );
-      if (!start.ok) throw new Error(`checkout refused: ${start.reason}`);
+      const { repo, alert, minted, pending, result, paymentRows: rows } = await bookedWithRealCharge();
 
       // What Stripe holds is what 15.6 said it should: nothing in metadata, and a description a
       // person can read in the dashboard.
-      const minted = await stripe.paymentIntents.retrieve(start.paymentIntentId);
       expect(minted.metadata).toEqual({});
       expect(minted.description).toBe("Round Trip Cruise — 2026-07-04 13:30 · 4 guests · Round Trip");
-      const pending = (await repo.getReservationByPaymentIntentId(start.paymentIntentId))!;
       expect(pending.status).toBe("pending");
       expect(minted.amount).toBe(pending.invoice!.amountDueNowCents);
-
-      await payWithTestCard(stripe, start.paymentIntentId);
-      const event = await eventFor(stripe, "payment_intent.succeeded", start.paymentIntentId, since);
-      const { rawBody, signature } = signed(stripe, event);
-
-      const result = await processBookingWebhook(deps, rawBody, signature);
 
       // Booked, and the money off the row.
       expect(result).toEqual({ handled: true, outcome: "booked" });
       const row = (await repo.getReservation(pending.id))!;
       expect(row.status).toBe("booked");
-      const [payment, ...more] = await repo.listPaymentsForReservation(pending.id);
+      const [payment, ...more] = rows;
       expect(more).toHaveLength(0);
       expect(payment!.amountCents).toBe(pending.invoice!.amountDueNowCents);
       expect(payment!.taxCents).toBe(pending.invoice!.taxCents);
@@ -545,6 +602,185 @@ if (!haveKeys) {
       } finally {
         await stripe.customers.del(customerId);
       }
+    });
+  });
+
+  /**
+   * Refunds against real Stripe (issue #1245). Every other refund test talks to `FakePaymentPort`;
+   * these ask Stripe the questions the fake answers from one developer's reading of the docs: does
+   * the key reach Stripe, does the record's name come back on the refund, what does Stripe's own
+   * `charge.refunded` event carry, and is a refusal an answer.
+   *
+   * Each case makes its own charge, so they pass in any order.
+   *
+   * Left to the fake, on purpose: a deposit booking's two charges (the split is arithmetic, and each
+   * half is the one call AC1 makes), the sold-out refund (it sends through the same function), and a
+   * refund that fails at the bank later (Stripe's test card for it changes only after some minutes,
+   * with no stated limit).
+   */
+  describe("Stripe sandbox — refunds (issue #1245)", () => {
+    const OPERATOR: RefundActor = { reason: "operator_refund", actorKind: "admin" };
+
+    function makeRefundDeps(repo: InMemoryRepository, at: () => string = now) {
+      const alert = vi.fn(async (_message: string, _href?: string) => {});
+      const deps: RefundDeps = { repo, payments, now: at, alert };
+      return { deps, alert };
+    }
+
+    /** Stripe's own list of the refunds on an intent, read around the port. */
+    const refundsAtStripe = async (paymentIntentId: string) =>
+      (await stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100 })).data;
+
+    it("AC1: a refund pressed in Muster makes one refund at Stripe, for the amount asked, carrying the record's name", async () => {
+      const booked = await bookedWithRealCharge();
+      const { deps } = makeRefundDeps(booked.repo);
+
+      const outcome = await refundReservation(deps, booked.reservationId, 1000, 0, OPERATOR);
+
+      expect(outcome).toMatchObject({ ok: true, refundedCents: 1000 });
+      if (!outcome.ok) return;
+      expect(outcome.legs).toHaveLength(1);
+      const [record, ...otherRecords] = await booked.repo.listRefundRecordsFor(booked.reservationId);
+      expect(otherRecords).toHaveLength(0);
+      expect(record).toMatchObject({ state: "whole", movedCents: 1000 });
+
+      // Stripe's record of it, read around the port.
+      const atStripe = await refundsAtStripe(booked.paymentIntentId);
+      expect(atStripe).toHaveLength(1);
+      expect(atStripe[0]).toMatchObject({
+        id: outcome.legs[0]!.refundId,
+        amount: 1000,
+        metadata: { refund_record: record!.id },
+      });
+
+      // And the same refund as the port reads it back, which is how the job finds one.
+      const viaPort = await payments.listRefunds(booked.paymentIntentId);
+      expect(viaPort).toHaveLength(1);
+      expect(viaPort[0]).toMatchObject({
+        refundId: outcome.legs[0]!.refundId,
+        amountCents: 1000,
+        metadata: { refund_record: record!.id },
+      });
+      expect(["failed", "canceled"]).not.toContain(viaPort[0]!.status);
+
+      const [payment] = await booked.repo.listPaymentsForReservation(booked.reservationId);
+      expect(payment!.refundedCents).toBe(1000);
+    });
+
+    it("AC2: asking Stripe for the same refund twice makes one refund, not two", async () => {
+      const paid = await mintDollar();
+      await payWithTestCard(stripe, paid.paymentIntentId);
+
+      // Half the charge, so a second refund would be one Stripe ACCEPTS: with the key dropped, this
+      // case ends with two refunds rather than with a refusal that hides the drop.
+      const input = {
+        paymentIntentId: paid.paymentIntentId,
+        amountCents: 50,
+        idempotencyKey: `sandbox_refund_${randomUUID()}`,
+      };
+      const first = await payments.refund(input);
+      const again = await payments.refund(input);
+
+      expect(again.refundId, "the key was DROPPED — two refunds exist").toBe(first.refundId);
+      const atStripe = await refundsAtStripe(paid.paymentIntentId);
+      expect(atStripe).toHaveLength(1);
+      expect(atStripe[0]).toMatchObject({ id: first.refundId, amount: 50 });
+    });
+
+    it("AC3: a refund that reached Stripe before Muster wrote it down is found by the job, which sends no second one", async () => {
+      const booked = await bookedWithRealCharge();
+      const [payment] = booked.paymentRows;
+
+      // Steps 1 and 2 of a refund, then the break: the record and its leg are written, Stripe made
+      // the refund, and nothing after that was saved.
+      const recordId = asId<"RefundRecordId">(`rr_${randomUUID()}`);
+      const { created } = await booked.repo.createRefundRecord({
+        id: recordId,
+        reservationId: booked.reservationId,
+        reason: "operator_refund",
+        actorKind: "admin",
+        askedCents: 1000,
+        expectedRefundedCents: 0,
+        createdAt: NOW,
+      });
+      expect(created).toBe(true);
+      await booked.repo.saveRefundLegs(recordId, [
+        { paymentIntentId: booked.paymentIntentId, paymentId: payment!.id, cents: 1000, refundedTotalCents: 1000 },
+      ]);
+      // NOT the record's own key. If the job failed to find this refund by the record's name, it
+      // would send under the record's key, Stripe would accept that as a new refund, and this case
+      // would end with two.
+      const reachedStripe = await payments.refund({
+        paymentIntentId: booked.paymentIntentId,
+        amountCents: 1000,
+        idempotencyKey: `sandbox_break_${randomUUID()}`,
+        metadata: { refund_record: recordId },
+      });
+
+      // The job, once the press's hold on the record has aged out.
+      const later = new Date(Date.parse(NOW) + REFUND_TAKEOVER_AFTER_MS + 60_000).toISOString();
+      const { deps } = makeRefundDeps(booked.repo, () => later);
+      const counts = await finishUnfinishedRefunds(deps);
+
+      expect(counts).toMatchObject({ finished: 1, short: 0, errors: 0 });
+      const record = await booked.repo.getRefundRecord(recordId);
+      expect(record).toMatchObject({ state: "whole", movedCents: 1000 });
+      expect(record!.legs).toHaveLength(1);
+      expect(record!.legs[0]).toMatchObject({ outcome: "moved", refundId: reachedStripe.refundId });
+      const [after] = await booked.repo.listPaymentsForReservation(booked.reservationId);
+      expect(after!.refundedCents).toBe(1000);
+
+      const atStripe = await refundsAtStripe(booked.paymentIntentId);
+      expect(atStripe, "the job sent a second refund").toHaveLength(1);
+      expect(atStripe[0]!.id).toBe(reachedStripe.refundId);
+    });
+
+    it("AC4: after two part refunds, Stripe's own refund event gives the total Muster already wrote", async () => {
+      const booked = await bookedWithRealCharge();
+      const { deps } = makeRefundDeps(booked.repo);
+      expect(await refundReservation(deps, booked.reservationId, 1000, 0, OPERATOR)).toMatchObject({ ok: true });
+      expect(await refundReservation(deps, booked.reservationId, 500, 1000, OPERATOR)).toMatchObject({ ok: true });
+
+      // Stripe writes one event per refund. The second carries the charge's running total.
+      const event = await eventFor(stripe, "charge.refunded", booked.paymentIntentId, booked.since, 1500);
+      const { rawBody, signature } = signed(stripe, event);
+
+      // What Muster reads off the event, asserted on its own: the ledger keeps the larger of two
+      // totals, so it would read 1500 below even if this were misread as the second refund's 500.
+      expect(payments.parseEvent(rawBody, signature)).toMatchObject({
+        type: "refund_recorded",
+        data: { paymentIntentId: booked.paymentIntentId, amountRefundedCents: 1500 },
+      });
+
+      const result = await processBookingWebhook(booked.deps, rawBody, signature);
+
+      expect(result).toEqual({ handled: true, outcome: "refund_recorded" });
+      const [payment] = await booked.repo.listPaymentsForReservation(booked.reservationId);
+      expect(payment!.refundedCents).toBe(1500);
+      expect(booked.alert).not.toHaveBeenCalled();
+    });
+
+    it("AC5: a refund Stripe refuses comes back as refused, not as unknown, and nothing is counted as refunded", async () => {
+      const booked = await bookedWithRealCharge();
+      // The whole charge refunded at Stripe and not through Muster, as a press in the dashboard would
+      // be before its event arrives: Muster's ledger still reads nothing refunded.
+      const direct = await stripe.refunds.create({ payment_intent: booked.paymentIntentId });
+      const { deps } = makeRefundDeps(booked.repo);
+
+      const outcome = await refundReservation(deps, booked.reservationId, 1000, 0, OPERATOR);
+
+      expect(outcome).toMatchObject({ ok: false, reason: "provider_error", refundedCents: 0 });
+      const [record, ...otherRecords] = await booked.repo.listRefundRecordsFor(booked.reservationId);
+      expect(otherRecords).toHaveLength(0);
+      expect(record).toMatchObject({ state: "short", movedCents: 0 });
+      expect(record!.legs).toHaveLength(1);
+      expect(record!.legs[0]!.outcome).toBe("refused");
+      const [payment] = await booked.repo.listPaymentsForReservation(booked.reservationId);
+      expect(payment!.refundedCents ?? 0).toBe(0);
+
+      const atStripe = await refundsAtStripe(booked.paymentIntentId);
+      expect(atStripe).toHaveLength(1);
+      expect(atStripe[0]!.id).toBe(direct.id);
     });
   });
 }

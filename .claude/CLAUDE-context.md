@@ -92,8 +92,8 @@ Muster is Next.js over a framework-free domain core.
 
 | Slot | This project |
 |---|---|
-| **Proof** | Vitest against the domain core (oracle, state machine, reliability log), which is heavily unit- and integration-tested. Test-first when behaviour changes. **No pgTAP** — there is no Supabase and no RLS; persistence sits behind the `Repository` port with an in-memory adapter as the test substrate. |
-| **Proof command** | The relevant Vitest file or suite, not the whole thing. The full suite is my call, never automatic. |
+| **Proof** | Vitest against the domain core (oracle, state machine, reliability log), which is heavily unit- and integration-tested. Test-first when behaviour changes. **Where the behaviour lives only in a page or a route, with no core function under it, a Playwright spec is the proof** (operator, 2026-12-02; issue #1213 was the first, a page that stopped listing a customer's other bookings). Layout, spacing and wording are never proof. **No pgTAP** — there is no Supabase and no RLS; persistence sits behind the `Repository` port with an in-memory adapter as the test substrate. |
+| **Proof command** | The relevant Vitest file or suite, not the whole thing; for a Playwright proof, the one spec: `npm run test:e2e -- <spec>`. The full suite is my call, never automatic. |
 
 **Vercel previews are not a test surface.** Preview builds are cancelled at the dashboard (Settings → Build and Deployment → Ignored Build Step, keyed on `VERCEL_GIT_COMMIT_REF`), and there is no preview database — the Neon project was deleted 2026-09-15. A preview that serves pages cannot reach Postgres, so "open the preview and check" verifies nothing; a hand-test step that says so has been written twice and was wrong both times. The preview code path is selected by two environment variables and runs locally: `VERCEL_ENV=preview VERCEL_URL=<host> npm run dev`. DEC-173 superseded DEC-057, which had described previews as running against an isolated Neon branch; DEC-057 is in `docs/decisions/archive/`.
 

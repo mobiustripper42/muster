@@ -45,7 +45,10 @@ export default async function ShiftCockpitPage({
 
   return (
     <Shell width="3xl">
-      <Breadcrumb route="/admin/shift/[shiftId]" />
+      {/* Shell's gap is 16px; the line sits 4px above the heading, as on every other page. */}
+      <div className="-mb-3">
+        <Breadcrumb route="/admin/shift/[shiftId]" />
+      </div>
       <ShiftCockpit
         shiftId={decodeURIComponent(raw)}
         sp={sp}

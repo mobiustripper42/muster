@@ -16,15 +16,34 @@ import { AppLink } from "../ui/app-link";
 export function Breadcrumb({ route, tail }: { route: string; tail?: string }) {
   const parts = adminCrumb(route);
   if (parts.length === 0) return null;
+  // The last part is the page you are on: the `tail` when one is given, else the last part.
+  const lastIndex = tail ? -1 : parts.length - 1;
   return (
-    <p data-testid="breadcrumb" className="text-xs text-muted">
+    <nav aria-label="Breadcrumb" data-testid="breadcrumb" className="text-xs text-muted">
       {parts.map((part, i) => (
         <Fragment key={`${i}:${part.label}`}>
           {i > 0 && " / "}
-          {part.href ? <AppLink href={part.href}>{part.label}</AppLink> : part.label}
+          {part.href ? (
+            // The padding and the matching negative margin widen the hit area without moving the
+            // line or changing its height.
+            <AppLink
+              href={part.href}
+              className="-my-1.5 inline-block py-1.5 text-accent"
+              aria-current={i === lastIndex ? "page" : undefined}
+            >
+              {part.label}
+            </AppLink>
+          ) : (
+            <span aria-current={i === lastIndex ? "page" : undefined}>{part.label}</span>
+          )}
         </Fragment>
       ))}
-      {tail ? ` / ${tail}` : null}
-    </p>
+      {tail ? (
+        <>
+          {" / "}
+          <span aria-current="page">{tail}</span>
+        </>
+      ) : null}
+    </nav>
   );
 }

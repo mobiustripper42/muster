@@ -13,7 +13,7 @@
  */
 import type { Page } from "@playwright/test";
 import { addDays } from "../src/config/tenant.js";
-import { formatClock, formatShortDay } from "../src/reservations/availability-screen.js";
+import { formatShortDay } from "../src/reservations/availability-screen.js";
 import {
   test,
   expect,
@@ -192,33 +192,22 @@ test.describe("public /b/<code>", () => {
   });
 
   /**
-   * "Your other trips" (16.9 AC16, issue #1074). The seed books Marcus Webb twice on one phone,
-   * so his first booking's page lists the second — which has its own live code (the seed mints
-   * one for every booking). Customers merge on an unverified phone (issue #1213), so a link here
-   * would hand a stranger a manage page that can now cancel.
+   * A booking's link shows only that booking (issue #1213). The seed books Marcus Webb twice on one
+   * phone, so both bookings are filed under one customer — and customers merge on an unverified
+   * phone, so that customer may be a stranger. The second booking leaves at the same time four days
+   * later, so its date, id or code on the first booking's page could only come from the other one.
    */
-  const OTHER_CODE = demoBookingCode(demoReservationId(BOOKED_3.date, BOOKED_3.time));
-  const otherTrips = (page: Page) =>
-    page.getByRole("heading", { name: "Your other trips", exact: true }).locator("xpath=..");
+  const OTHER_RID = demoReservationId(BOOKED_3.date, BOOKED_3.time);
+  const OTHER_CODE = demoBookingCode(OTHER_RID);
 
-  test("AC16: Your other trips lists the other booking as a plain row, never a link", async ({ page }) => {
-    await page.goto(manageUrl());
-
-    const section = otherTrips(page);
-    await expect(section).toBeVisible();
-    await expect(section).toContainText(`${formatShortDay(BOOKED_3.date)} · ${formatClock(BOOKED_3.time)}`);
-    await expect(section).toContainText("Trip");
-    await expect(section.locator("a")).toHaveCount(0);
-    await expect(section).not.toContainText("›");
-  });
-
-  test("AC16: no other booking's manage code reaches the page", async ({ request }) => {
-    // The raw response, not the DOM: an href dropped from the markup but still carried in the
-    // server-component payload would put the code in front of whoever holds this link.
+  test("AC1: nothing about the customer's other booking reaches the page", async ({ request }) => {
+    // The raw response, not the DOM: a value dropped from the markup but still carried in the
+    // server-component payload would put it in front of whoever holds this link.
     const res = await request.get(manageUrl());
     expect(res.status()).toBe(200);
     const html = await res.text();
-    expect(html).toContain("Your other trips");
+    expect(html).not.toContain(formatShortDay(BOOKED_3.date));
+    expect(html).not.toContain(OTHER_RID);
     expect(html).not.toContain(OTHER_CODE);
   });
 

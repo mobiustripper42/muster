@@ -83,7 +83,7 @@ describe("sendBookingConfirmation", () => {
       const url = chan.sent[0]!.body.match(/https:\/\/\S+/)![0];
       expect(url).toBe(`${PROD_BASE}/b/${CODE}`);
       // The two contributors the code removes. Asserted by absence because either one
-      // reappearing (a stray `pastTrips`-style href, a half-migrated caller) puts the
+      // reappearing (a stray href, a half-migrated caller) puts the
       // length straight back.
       expect(url).not.toContain("?r=");
       expect(url).not.toContain("&t=");

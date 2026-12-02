@@ -419,27 +419,6 @@ export default async function ManagePage({
               </p>
             </Section>
           )}
-
-          {/* past trips */}
-          {booking.pastTrips.length > 0 && (
-            <Section title="Your other trips">
-              {/* Plain rows, never links: a link would carry that booking's own code, so one booking's
-                  code would open the contact's others (DEC-198, issue #1213). */}
-              {booking.pastTrips.map((p) => (
-                <div
-                  key={p.reservationId}
-                  className="flex items-center justify-between border-b border-line-soft py-2.5 text-[13px] last:border-0"
-                >
-                  <span>
-                    {formatShortDay(p.date)} · {formatClock(p.time)}
-                  </span>
-                  <span className="text-[12px] font-semibold text-muted">
-                    {p.status === "cancelled" ? "Cancelled" : "Trip"}
-                  </span>
-                </div>
-              ))}
-            </Section>
-          )}
         </div>
       </Card>
     </main>

@@ -144,6 +144,20 @@ Read by `/kill-this` Step 3.5 and matched against the branch diff. On a hit the 
 
 **Not triggers:** `src/oracle/`, `src/domain/reliability.ts` (reliability scoring isn't money), messaging, UI-only work, docs, mockups, and anything under `.claude/`.
 
+## Never silently
+
+Read at the spec walk's Rarity, risk and burden stop (`.claude/skills/build-task/task-spec.md`). The few things in Muster that must never fail unnoticed, each with the fallback that catches it. A case one of these covers takes that fallback without debate, before rarity or burden is weighed. Keep it to a few lines: a long list is a list nobody applies.
+
+The first two are the operator's (2026-11-26): money in means a reservation exists, or an admin knows; money out means a refund happened, or an admin knows.
+
+- **Money taken from a customer with no booking behind it** → the tick's reconciler books a paid checkout whose confirmation never landed (`src/reservations/reconciler.ts`, `docs/SPEC.md §2.8`, 2.8.9). Money no booking can take is not refunded automatically: every active admin is texted the amount and a link, and a person refunds it (`alertMoneyProblem` in `app/lib/alert.ts`; `docs/SPEC.md §2.8`, 2.8.6 and 2.8.7).
+- **Money owed back to a customer** → the refund is written down before Stripe is asked, and the tick's job finishes one a press could not (`sendRefundRecord` and `finishUnfinishedRefunds` in `src/reservations/refund-payment.ts`; `docs/SPEC.md §2.8`, 2.8.4c, DEC-204). When it falls short, fails at the customer's bank, or is still unconfirmed after 24 hours, every active admin is texted which booking and how much (`refundAlertText`, same file).
+- **An automatic balance charge that fails** → the customer is told and every active admin is texted (`tellFailure` in `src/reservations/balance-charge.ts`; `docs/SPEC.md §2.8`, 2.8.4d).
+- **Tip money with no confirmed crew to pay it to** → it is reported unsplit, as a warning on the payroll page (`splitGratuity` in `src/admin/gratuity-payroll.ts`; `docs/SPEC.md §2.8`, 2.8.4b).
+- **A shift the engine could not crew** → it lands on the At-Risk board and the active admins are texted (`forwardBoardAlerts` in `src/adapters/forward-board-alerts.ts`; `docs/SPEC.md §2.5`).
+
+**What every text above is.** One attempt per admin, never retried, and on a deploy with no SMS configured the log line is the whole alert (`app/lib/alert.ts`, `docs/SPEC.md §2.8`, 2.8.6). A fallback that says "an admin is texted" is that, and no more.
+
 ## Migration Protocol (project)
 
 Persistence is **Postgres behind the `Repository` port**: **local Postgres in dev**, **Crunchy Bridge in production** (issue #960 — `docs/DEPLOY.md`), schema as **plain Postgres DDL** (DEC-DATA-1). The in-memory adapter is the test substrate and never goes away. The shell's universal migration *discipline* still holds: schema changes go through migration files (plain DDL here), migrations are the source of truth, never hand-patch an applied migration, and check for open PRs touching the same tables before adding one.

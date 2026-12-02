@@ -12,6 +12,7 @@ import { clientIpFrom } from "../../lib/client-ip";
 import { errCopyFor } from "../../lib/err-copy";
 import { readFormDraft } from "../../lib/form-draft";
 import { getRepo } from "../../lib/repo";
+import { pageMetadata } from "../../lib/page-names";
 import { logSwallowed } from "../../lib/swallowed";
 import { TENANT_NAME } from "../../lib/tenant";
 import type { SignErr } from "./actions";
@@ -37,7 +38,7 @@ import { PartyStep, SuccessView } from "./signing-steps";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Your trip",
+  ...pageMetadata("/w/[code]"),
   robots: { index: false, follow: false },
 };
 

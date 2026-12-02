@@ -22,6 +22,10 @@ import {
   AddOnsSection,
 } from "./offering-sections";
 import { SideList, SideListLink, SideListNew } from "../../../../components/admin/side-list";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/offerings");
 
 /**
  * /admin/offerings (task 12.8, DEC-123) — the Offering catalog editor, laid out to
@@ -134,9 +138,7 @@ export default async function AdminOfferings({
 
         <header className="flex items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted">
-              Setup / Offerings{selected || creating ? ` / ${title}` : ""}
-            </p>
+            <Breadcrumb route="/admin/offerings" tail={selected || creating ? title : undefined} />
             <h1 className="flex items-center gap-2 text-[22px] font-semibold leading-tight text-ink">
               <span className="truncate">{title}</span>
               {selected && (

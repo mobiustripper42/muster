@@ -13,6 +13,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { Input } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/customers");
 
 /**
  * /admin/customers (task 12.12b, #465) — the contact list (DEC-123 §3, DEC-132).
@@ -67,7 +71,7 @@ export default async function AdminCustomers({
     <Shell width="3xl">
 
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Bookings / Customers</p>
+        <Breadcrumb route="/admin/customers" />
         <h1 className="text-[22px] font-semibold leading-tight text-ink">Customers</h1>
       </header>
 

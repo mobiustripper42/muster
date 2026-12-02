@@ -1,3 +1,7 @@
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/book/cancel");
+
 /**
  * Booking cancel landing (DEC-107/108, 11.2) — where Stripe redirects if the customer
  * backs out of Checkout. No charge was made; no reservation was written. Throwaway P11

@@ -19,6 +19,9 @@ import { Checkbox } from "../../../../components/ui/choice";
 import { Field } from "../../../../components/ui/field";
 import { Input } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/time-off");
 
 /**
  * /crew/time-off (SPEC §2.1, DEC-009) — the crew member's own time off, two axes on

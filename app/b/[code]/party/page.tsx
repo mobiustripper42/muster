@@ -14,6 +14,7 @@ import { TENANT_NAME } from "../../../lib/tenant";
 import { loadBookingByCode } from "../load";
 import { Card } from "../../../../components/ui/card";
 import { Notice } from "../../../../components/ui/notice";
+import { pageMetadata } from "../../../lib/page-names";
 
 /**
  * /b/<code>/party — the booker's party page (Phase 18.6, issue #1120). Spec:
@@ -35,7 +36,7 @@ import { Notice } from "../../../../components/ui/notice";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Your party",
+  ...pageMetadata("/b/[code]/party"),
   robots: { index: false, follow: false },
 };
 

@@ -17,6 +17,9 @@ import { TENANT_NAME } from "../../../../../../lib/tenant";
 import type { CheckInErr } from "./actions";
 import { CheckInList } from "./check-in-list";
 import { PassengerCount } from "./passenger-count";
+import { pageMetadata } from "../../../../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/shift/[shiftId]/check-in/[eventId]");
 
 /**
  * Crew check-in for one departure (Phase 18.5a, issue #1119) — reached from the **Check in** button

@@ -3,6 +3,8 @@ import type { Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { RegisterSW } from "../components/ui/register-sw";
+import { buildEnvironment } from "@core/config/deploy.js";
+import { APP_NAME, ENV_MARKER, titleTemplate } from "./lib/page-names";
 
 // IBM Plex (the mockups' faces), vendored under `app/fonts/` and loaded from disk. Exposed as CSS
 // variables the @theme tokens bind to.
@@ -55,16 +57,16 @@ const plexMono = localFont({
  * Same `NODE_ENV` / `VERCEL_ENV` pair the line and `isProdDeploy()` key off, so all
  * three agree by construction rather than by remembering to change them together.
  */
-const TITLE =
-  process.env.NODE_ENV === "development"
-    ? "Dev-Muster"
-    // eslint-disable-next-line sonarjs/no-nested-conditional -- baselined, lift to a named function (#928)
-    : process.env.VERCEL_ENV === "preview"
-      ? "Pre-Muster"
-      : "Muster";
+const TITLE = {
+  development: `${ENV_MARKER.development}-${APP_NAME}`,
+  preview: `${ENV_MARKER.preview}-${APP_NAME}`,
+  production: APP_NAME,
+}[buildEnvironment()];
 
 export const metadata = {
-  title: TITLE,
+  // A page's own name goes through the template (`app/lib/page-names.ts`); a page with none shows
+  // `default`. The marker sits before the page's name for the same reason it prefixes `TITLE`.
+  title: { default: TITLE, template: titleTemplate(buildEnvironment()) },
   description: "Reservation and operations system for small-passenger-vessel operators",
   applicationName: "Muster",
   // Installable to a phone home screen (Phase 10.6). app/manifest.ts is

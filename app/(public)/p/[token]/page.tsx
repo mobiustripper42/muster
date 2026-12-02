@@ -40,6 +40,9 @@ import { cancelFromPaymentLink } from "./actions";
 import { REFUSAL } from "./refusal";
 import { Card } from "../../../../components/ui/card";
 import { Recap } from "../../../../components/checkout/recap";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/p/[token]");
 
 export const dynamic = "force-dynamic";
 

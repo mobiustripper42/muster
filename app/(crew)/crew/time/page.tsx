@@ -30,6 +30,9 @@ import {
 import { Field } from "../../../../components/ui/field";
 import { Input } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/time");
 
 /**
  * /crew/time (SPEC §2.9.7) — the crew member's own clock. **Clock in** when they're

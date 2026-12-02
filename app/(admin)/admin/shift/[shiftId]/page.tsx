@@ -6,6 +6,10 @@ import { Shell } from "../../../../../components/ui/shell";
 import { AdminSignedOut } from "../../../../../components/admin/admin-signed-out";
 import { readSubject } from "../../../../lib/auth";
 import { getRepo } from "../../../../lib/repo";
+import { Breadcrumb } from "../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/shift/[shiftId]");
 
 /**
  * Standalone cockpit host (DEC-085 pane mechanics) — the mobile drill-in and
@@ -41,6 +45,7 @@ export default async function ShiftCockpitPage({
 
   return (
     <Shell width="3xl">
+      <Breadcrumb route="/admin/shift/[shiftId]" />
       <ShiftCockpit
         shiftId={decodeURIComponent(raw)}
         sp={sp}

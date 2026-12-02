@@ -33,6 +33,10 @@ import { Checkbox } from "../../../../components/ui/choice";
 import { Field } from "../../../../components/ui/field";
 import { FIELD_HEIGHT, Input, Select } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/time-clock");
 
 /**
  * /admin/time-clock (#627, SPEC §2.9.5) — the operator's repair bench. Muster never
@@ -160,7 +164,10 @@ export default async function AdminTimeClock({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Time clock</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/time-clock" />
+        <h1 className="text-xl font-semibold text-ink">Time clock</h1>
+      </header>
 
       {sp.added && <Notice tone="ok">Punch added.</Notice>}
       {sp.saved && <Notice tone="ok">Saved.</Notice>}

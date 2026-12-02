@@ -11,6 +11,9 @@ import { TENANT_ID } from "../../../lib/tenant";
 import { messagingEnabled } from "../../../lib/flags";
 import { notFound, redirect } from "next/navigation";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/threads");
 
 /**
  * Crew messaging — the thread list (SPEC §2.6 / artifact §10, #117). Insultingly

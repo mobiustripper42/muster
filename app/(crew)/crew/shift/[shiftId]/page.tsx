@@ -25,6 +25,9 @@ import { fmt12, tel, sms } from "../../../../lib/format";
 import { bailFromSeat, dismissShiftChanges } from "./actions";
 import { startDm } from "../../threads/actions";
 import { Card } from "../../../../../components/ui/card";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/shift/[shiftId]");
 
 /**
  * Shift card (SPEC §2.6.3) — the single source of truth a crew member reads on

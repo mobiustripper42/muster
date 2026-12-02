@@ -24,6 +24,9 @@ import { Checkbox } from "../../../components/ui/choice";
 import { Field } from "../../../components/ui/field";
 import { Input } from "../../../components/ui/input";
 import { Card } from "../../../components/ui/card";
+import { pageMetadata } from "../../lib/page-names";
+
+export const metadata = pageMetadata("/crew");
 
 /** #161: the Yes/No tap's outcome → a calm /crew notice (codes only, DEC-026).
  *  The `in`/`out` keys are the URL param (DEC-026 keeps prose out of params) —

@@ -39,6 +39,9 @@ import { bookingOutcomeView, outcomeCard } from "@core/reservations/booking-outc
 import type { BookingOutcome } from "@core/reservations/booking-outcome-view.js";
 import { Card } from "../../../../components/ui/card";
 import { TENANT_NAME } from "../../../lib/tenant";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/book/success");
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

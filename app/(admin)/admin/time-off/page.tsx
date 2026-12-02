@@ -17,6 +17,10 @@ import { adminAddTimeOff, adminRemoveTimeOff, type AdminTimeOffErr } from "./act
 import { Field } from "../../../../components/ui/field";
 import { Input, Select } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/time-off");
 
 /**
  * /admin/time-off (#332, SPEC §2.1, DEC-009) — the office's view of everyone's
@@ -75,7 +79,10 @@ export default async function AdminTimeOff({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Time off</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/time-off" />
+        <h1 className="text-xl font-semibold text-ink">Time off</h1>
+      </header>
       <p className="text-sm text-muted">
         Who’s out, and when. Crew don’t get asked for shifts on these dates. For
         someone out indefinitely (e.g. active-duty leave), set a far-off end date.

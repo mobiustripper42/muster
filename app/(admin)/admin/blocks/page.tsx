@@ -23,6 +23,10 @@ import {
 } from "./block-sections";
 import { BlockEditor } from "./block-editor";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/blocks");
 
 /**
  * /admin/blocks (task 12.10, DEC-125) — the single block registry, laid out to
@@ -252,7 +256,7 @@ export default async function AdminBlocks({
     <Shell width="6xl">
 
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Bookings / Blocks</p>
+        <Breadcrumb route="/admin/blocks" />
         <h1 className="text-[22px] font-semibold leading-tight text-ink">Blocks</h1>
       </header>
 

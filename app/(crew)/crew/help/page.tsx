@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { CrewHeader } from "../../../../components/crew/crew-header";
 import { Shell } from "../../../../components/ui/shell";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
 
 /**
  * Crew quick-start (Phase 10.6/10.7) — the "what is Muster / how to answer an
@@ -11,7 +11,7 @@ import { Card } from "../../../../components/ui/card";
  *
  * Server-rendered, no client JS (crew-surface default). Calm, plain, short.
  */
-export const metadata: Metadata = { title: "How Muster works" };
+export const metadata = pageMetadata("/crew/help");
 
 /** One labelled block — keeps the page a scannable stack, not a wall of prose. */
 function Block({ title, children }: { title: string; children: React.ReactNode }) {

@@ -18,6 +18,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { fmtRunWhen } from "../../../lib/format";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/asks");
 
 /**
  * /admin/asks — the crew audit trail (#400, DEC-118). ONE list of every event
@@ -73,7 +77,10 @@ export default async function AdminAudit({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Audit</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/asks" />
+        <h1 className="text-xl font-semibold text-ink">Audit</h1>
+      </header>
       <p className="text-sm text-muted">
         Every event on a crew member — asked, in, out, added, removed, bailed, and
         the rest — one list, newest first.

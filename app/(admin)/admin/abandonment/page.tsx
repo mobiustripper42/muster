@@ -8,6 +8,10 @@ import { readSubject } from "../../../lib/auth";
 import { getRepo } from "../../../lib/repo";
 import { logSwallowed } from "../../../lib/swallowed";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/abandonment");
 
 /**
  * /admin/abandonment (14.8, SPEC §2.8.8) — every checkout that claimed a boat and walked away.
@@ -55,7 +59,10 @@ export default async function AdminAbandonment() {
   if (!rows) {
     return (
       <Shell width="3xl">
-        <h1 className="text-xl font-semibold text-ink">Abandoned checkouts</h1>
+        <header className="flex flex-col gap-1">
+          <Breadcrumb route="/admin/abandonment" />
+          <h1 className="text-xl font-semibold text-ink">Abandoned checkouts</h1>
+        </header>
         <Notice tone="bad">
           Couldn’t reach the database — nothing was read. Try again in a moment.
         </Notice>
@@ -67,7 +74,10 @@ export default async function AdminAbandonment() {
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Abandoned checkouts</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/abandonment" />
+        <h1 className="text-xl font-semibold text-ink">Abandoned checkouts</h1>
+      </header>
 
       <p className="text-sm text-muted">
         Every checkout that claimed a boat and never paid for it. Nothing deletes these — they are

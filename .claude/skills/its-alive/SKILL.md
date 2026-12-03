@@ -23,7 +23,7 @@ Run `git fetch origin` to refresh remote state. Capture `BRANCH=$(git branch --s
 
 ### Step 0.5 — Orphan branch + PR-state scan
 
-Before stamping time, check for leftover work from prior sessions. The CC platform creates a new `claude/*` branch per session, so previous sessions' branches and PRs stay alive on the remote until explicitly merged or deleted. After a **squash merge** (GitHub's default for this workflow), the branch's original commits never appear on `$WORKING_BRANCH` — which has only the squashed commit — so a naive "commits not on main" scan flags every shipped branch as an orphan. Step 0.5 must cross-reference PR state to avoid that false alarm.
+Before stamping time, check for leftover work from prior sessions. The CC platform creates a new `claude/*` branch per session, so previous sessions' branches and PRs stay alive on the remote until explicitly merged or deleted. After a **squash merge** (used before the shell's merge-commit rule, and still possible where a repo allows it), the branch's original commits never appear on `$WORKING_BRANCH` — which has only the squashed commit — so a naive "commits not on main" scan flags every shipped branch as an orphan. Step 0.5 must cross-reference PR state to avoid that false alarm.
 
 **Resolve `WORKING_BRANCH`:**
 ```
@@ -38,7 +38,7 @@ git for-each-ref refs/remotes/origin/claude/ --format='%(refname:short)'
 For each `origin/claude/<slug>` (other than the current branch): `git log --oneline origin/$WORKING_BRANCH..<ref>`. If non-empty, it's a Scan-A candidate.
 
 **Scan B — PRs (open AND closed) keyed by branch:**
-- `gh pr list --state all --base "$WORKING_BRANCH" --json number,title,headRefName,state,mergedAt,createdAt,updatedAt --limit 50` (or `mcp__github__list_pull_requests` with `state: all` if `gh` is unavailable).
+- `gh pr list --state all --json number,title,headRefName,state,mergedAt,createdAt,updatedAt --limit 50` (or `mcp__github__list_pull_requests` with `state: all` if `gh` is unavailable).
 
 For each Scan-A candidate, find the most recent PR whose `headRefName` matches the branch's short name (strip the `origin/` prefix; highest PR number wins). The PR's state and merge status determine the category:
 

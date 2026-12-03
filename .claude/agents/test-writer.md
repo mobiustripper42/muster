@@ -44,6 +44,7 @@ Write nothing. Check the spec against the code and return:
 
 ### Removal check
 - <a thing the spec removes or renames> — used by <path:line> (<test name>) | used by no test
+- <an existing name whose signature the spec changes> — called by <path:line> (<test name>), <retarget | delete | ?> | called by no test
 ```
 
 Empty lists are written as `None`. An Interfaces entry that is NOT FOUND and not marked new is
@@ -76,6 +77,13 @@ test may type the text instead of reading the key. A rename removes the old name
 so the operator can see it was searched. A use the Removes line already lists is not reported
 again. A test that uses a removed thing passes today and fails once the code is gone, and a test is
 locked before that happens — which is why this section is not filtered by what could fail one.
+
+The removal check also covers each name under Interfaces' "New or changed signatures" that already
+exists in the code. Search the same places for every call to it, and list each with its path, line
+and test name, and what the spec implies happens to it: retarget to the new signature, or delete.
+Where the spec doesn't say, write `?` and list it under Questions too. A name no test calls is
+listed as `called by no test`. A test that calls the old signature fails the same way a
+test that uses a removed thing does.
 
 **A criterion that quotes or names wording** — quotes a heading, a notice, a sentence, an email's
 subject or text, or names one ("shows the confirmation message", "sees the sold-out notice") — is a

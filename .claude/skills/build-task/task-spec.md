@@ -8,12 +8,12 @@ A small task fills the same sections, briefly. A bug fix's AC1 is the reproducti
 behaviour it should have; a section with nothing to say is "None".
 
 The Lead drafts this from the spec conversation and reads the code to fill Interfaces, to find
-what it must reuse, and to search the tests for everything it removes — readback's reuse and
-removal checks are the second look, not the first. A task with a screen starts from its design:
+what it must reuse, and to search the tests for everything it removes or changes the signature
+of — readback's reuse and removal checks are the second look, not the first. A task with a screen starts from its design:
 before stop 1 the Lead opens its approved mockups (where they live is in `.claude/ui-context.md`)
 and the built screens it changes, and the Summary and the poker estimate are drafted from them, not from
 the code alone. Walk it in stops, one per reply, and wait for the operator's answer at each:
-  1. Summary and Job, together
+  1. Job and Summary (with its Cut from line), together: the Job line first
   2. Acceptance criteria — each criterion leads with one plain sentence for the operator, and the
      precise version follows for the agents. A criterion that can't be said plainly isn't ready.
      Stop 2 isn't final until stop 3 is ruled on: its lines decide which criteria survive.
@@ -24,6 +24,9 @@ the code alone. Walk it in stops, one per reply, and wait for the operator's ans
      skims the lists.
   5. Screen and Wording
   6. Seeds, Out of scope, Decisions and Open questions, together — they are usually short.
+A value that is a setting (a column, a seed, a settings row, an environment variable) is an
+example in the spec, never a question: don't ask why a default is what it is, or flag that it
+differs from the value in use.
 [you] and [code] lines only if asked. At each stop the operator discusses it or approves it
 before the next goes out. Any word of approval is "Approved" — "next", "okay", "sounds good",
 "yes" — and moves to the next stop without asking whether it was one. The finished spec goes into
@@ -39,11 +42,17 @@ Every line in the sections below carries its source:
            during a /build-task run are not walked through; they appear in its receipt.
 -->
 
-## Summary
-<!-- Three sentences, plain words: what changes, for whom, and the riskiest [Lead] call. -->
-
 ## Job
 <!-- One line. What changes for whom. -->
+
+## Summary
+<!-- Three sentences, plain words: what changes, for whom, and the riskiest [Lead] call.
+     Then the Cut from line, walked at stop 1 with the rest of the Summary:
+     **Cut from:** <branch> — <the newest open PR, main when none is open, or the operator's override>
+     It defaults to what `node .claude/skills/kill-this/base.mjs` prints; the operator can change it
+     here, before any code exists. During the walk, read code from that branch with
+     `git show origin/<cut-from>:<path>`, never from the checkout: the operator may be on another
+     branch, and nothing is cut until /build-task. -->
 
 ## Acceptance criteria
 <!-- Numbered. One behavior each. Tests will name these ids. Each one opens with a plain sentence

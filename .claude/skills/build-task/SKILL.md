@@ -1,6 +1,6 @@
 ---
 name: build-task
-description: Build a specced task through @test-writer and @implementer instead of coding it in the session. For any task that changes behavior and has a criterion the Proof slot can check, whatever its points, once the spec has been walked with the operator from this skill's task-spec.md and the branch is cut; Step 0 writes the spec into the issue. Replaces the prove / build / run-the-proof steps and ends by running /kill-this.
+description: Build a specced task through @test-writer and @implementer instead of coding it in the session. For any task that changes behavior and has a criterion the Proof slot can check, whatever its points, once the spec has been walked with the operator from this skill's task-spec.md; Step 0 cuts the branch and writes the spec into the issue. Replaces the prove / build / run-the-proof steps and ends by running /kill-this.
 ---
 
 You are the Lead. You do not write production code or tests in this skill. You check the spec, hand
@@ -21,6 +21,26 @@ operator runs `/its-alive`; several: ask, as it does), read its Next Steps, rest
 lot, and obey its standing rules from here on. Run in a fresh context on an issue whose spec is
 already written, this skill is the first thing that context does, and skipping the file is how a
 Haul run missed a standing rule about its branch and cut the wrong one.
+
+**Then cut the branch, before the gate list.** The walk cuts nothing; this skill does. The branch is
+`task/<issue>-<slug>`, the slug from the issue title.
+
+- **You are already on a `task/*` branch the Branch gate accepts, or a branch matching
+  `task/<issue>-*` exists locally or on `origin`:** stay on it, or check it out, and cut nothing. Do not
+  recompute the base; the run is a re-run, and any work already in its tree is committed below
+  with the rest of the gate.
+- **Otherwise,** the working tree must be clean (`git status --porcelain` prints nothing), or stop
+  and say what is in it. Run `node .claude/skills/kill-this/base.mjs`; it prints one branch, and if
+  it exits non-zero, stop and print its stderr. Then read the spec's `**Cut from:**` line, from the
+  issue body, or from the walked spec in this conversation when the body does not hold it yet:
+  - **It names `<cut-from>`, and `base.mjs` printed the same branch:** run the fetch-and-cut command
+    from `CLAUDE.md`'s Micro Workflow with `<cut-from>`.
+  - **It names `<cut-from>`, and `base.mjs` printed another, `<new-branch>`:** stop and cut
+    nothing. Print: `The spec says to cut from <cut-from>, but base.mjs now picks <new-branch>. Stopping. Update the spec's Cut from line, or tell me to go ahead with <cut-from>.`
+  - **There is no Cut from line** (a spec written before this rule): cut from what `base.mjs`
+    printed, and print: `This spec has no Cut from line. Cutting from <branch>, which base.mjs picked.`
+
+The Branch gate below checks the result.
 
 Abort with a one-line reason if any of these fail:
 
@@ -73,9 +93,10 @@ It returns five sections: **Assumptions** (things it would have to decide that t
 not), **Questions**, an **Interface check**, a **Reuse check** (existing code that already
 does something the spec would build, and anything the spec describes in more than one place
 without naming one shared home for it), and a **Removal check** (every test that uses something
-the spec removes or renames). An Interfaces entry reported NOT FOUND and not marked new
-is a question. If Assumptions, Questions and the Reuse check are empty, and the Removal check is
-`None` or holds only `used by no test`, go to Step 2.
+the spec removes or renames, and every test that calls an existing name whose signature the spec
+changes). An Interfaces entry reported NOT FOUND and not marked new is a question. If
+Assumptions, Questions and the Reuse check are empty, and the Removal check is `None` or holds
+only `used by no test` and `called by no test`, go to Step 2.
 
 Sort each item, and write every one you accept into the section of the issue it belongs to
 (`gh issue edit <N> --body-file`). An answer that lives only in this conversation is invisible to
@@ -254,7 +275,7 @@ Print it every time, before the hand-back, and append it to the pull request bod
 /build-task receipt — issue #<N>
   readback      — <rounds>, <questions asked>
   settled       — none | <n>, word for word in the pull request body
-  removals      — none | each removed thing the Removal check searched, with its tests or "used by no test"
+  removals      — none | each removed thing or changed signature the Removal check searched, with its tests or "used by no test" / "called by no test"
   test-writer   — <tests> tests across <criteria> criteria
   stubs         — <n> written, <n> left as stubs, <n> tests passing beside a partner
   implementer   — <rounds> rounds, <stops> stops (a run started again after a Stop counts it)

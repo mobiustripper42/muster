@@ -12,6 +12,9 @@ import { logSwallowed } from "../../../lib/swallowed";
 import { pullFromXola, type XolaPullErr } from "./actions";
 import { ClearFeedbackParams } from "./clear-feedback-params";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/import");
 
 /**
  * Import surface (DEC-043) — the operator's path to get live Xola trips onto the

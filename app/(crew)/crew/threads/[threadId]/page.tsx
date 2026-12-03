@@ -14,6 +14,9 @@ import { postMessage } from "../actions";
 import { messagingEnabled } from "../../../../lib/flags";
 import { notFound, redirect } from "next/navigation";
 import { Textarea } from "../../../../../components/ui/input";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/threads/[threadId]");
 
 /**
  * Crew messaging — one thread: messages + a compose box, nothing else (artifact

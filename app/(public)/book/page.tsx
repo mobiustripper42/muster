@@ -48,6 +48,9 @@ import { logSwallowed } from "../../lib/swallowed";
 import { BookingProvider, Footer, GuestCard } from "./book-controls";
 import { Card } from "../../../components/ui/card";
 import { tileLook } from "../../../components/ui/choice";
+import { pageMetadata } from "../../lib/page-names";
+
+export const metadata = pageMetadata("/book");
 
 export const dynamic = "force-dynamic";
 

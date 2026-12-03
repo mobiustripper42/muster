@@ -19,6 +19,9 @@ import {
 import { Input } from "../../../../components/ui/input";
 import { Field } from "../../../../components/ui/field";
 import { Card, Well } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/calendar");
 
 /**
  * /crew/calendar (#355, DEC-098) — the crew member's calendar-sync control. Mint a

@@ -48,7 +48,7 @@ export interface CrewFlags {
  * `/crew` leads so the drawer always offers the way back to work from anywhere, including from a
  * surface whose back link points somewhere else.
  */
-const CREW_LINKS: CrewLink[] = [
+export const CREW_LINKS: CrewLink[] = [
   { href: "/crew", label: "My shifts" },
   { href: "/crew/threads", label: "Messages", feature: "messaging" },
   { href: "/crew/time", label: "Time Clock", feature: "timeClock" },

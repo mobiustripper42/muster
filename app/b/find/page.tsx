@@ -25,6 +25,9 @@ import { requestBookingLink } from "./actions";
 import { Field } from "../../../components/ui/field";
 import { Input } from "../../../components/ui/input";
 import { Card } from "../../../components/ui/card";
+import { pageMetadata } from "../../lib/page-names";
+
+export const metadata = pageMetadata("/b/find");
 
 export const dynamic = "force-dynamic";
 

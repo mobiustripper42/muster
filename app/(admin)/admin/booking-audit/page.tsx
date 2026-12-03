@@ -22,6 +22,10 @@ import { readSubject } from "../../../lib/auth";
 import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/booking-audit");
 
 /**
  * /admin/booking-audit (issue #1049) — every recorded event across every booking, newest first,
@@ -88,7 +92,10 @@ export default async function BookingAudit({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Booking audit</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/booking-audit" />
+        <h1 className="text-xl font-semibold text-ink">Booking audit</h1>
+      </header>
       <p className="text-sm text-muted">
         Every recorded event across every booking — sold, cancelled, refunded, declined, and the
         rest — one list, newest first. A single booking’s full history, including the parts worked

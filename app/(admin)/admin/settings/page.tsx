@@ -6,6 +6,10 @@ import { VersionTag } from "../../../../components/ui/version-tag";
 import { readSubject } from "../../../lib/auth";
 import { getRepo } from "../../../lib/repo";
 import { logSwallowed } from "../../../lib/swallowed";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/settings");
 
 /**
  * Admin settings (#603) — the home the engine pause/resume control never had.
@@ -46,7 +50,10 @@ export default async function AdminSettings({ searchParams }: { searchParams: Pr
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Settings</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/settings" />
+        <h1 className="text-xl font-semibold text-ink">Settings</h1>
+      </header>
 
       {sp.engine_error && (
         <Notice tone="bad">Couldn’t reach the engine setting — nothing changed. Try again.</Notice>

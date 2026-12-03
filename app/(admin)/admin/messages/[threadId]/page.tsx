@@ -16,6 +16,10 @@ import { messagingEnabled } from "../../../../lib/flags";
 import { notFound } from "next/navigation";
 import { Checkbox } from "../../../../../components/ui/choice";
 import { Textarea } from "../../../../../components/ui/input";
+import { Breadcrumb } from "../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/messages/[threadId]");
 
 /**
  * Operator thread view (#118, §10) — reuses `buildThreadView` with the admin viewer
@@ -63,7 +67,10 @@ export default async function AdminThread({
   return (
     <Shell>
       <BackLink />
-      <h1 className="text-lg font-semibold text-ink">{view.title}</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/messages/[threadId]" />
+        <h1 className="text-lg font-semibold text-ink">{view.title}</h1>
+      </header>
 
       <section className="flex flex-col gap-2">
         {view.messages.length === 0 ? (

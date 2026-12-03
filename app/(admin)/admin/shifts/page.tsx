@@ -17,6 +17,9 @@ import type { Mode } from "../../../../components/admin/shifts-view-types";
 import { readSubject } from "../../../lib/auth";
 import { getRepo } from "../../../lib/repo";
 import { logSwallowed } from "../../../lib/swallowed";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/shifts");
 
 /**
  * All-shifts view (#100 Part A, DEC-042) — the operator's deliberate full-

@@ -16,6 +16,9 @@ import { TENANT_TIMEZONE } from "@core/config/tenant.js";
 import { readSubject } from "../../../lib/auth";
 import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/at-risk");
 
 /**
  * The At-Risk Board (SPEC §2.5, #42) — the triage worklist of shifts the

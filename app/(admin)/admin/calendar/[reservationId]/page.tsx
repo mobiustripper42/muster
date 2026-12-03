@@ -50,6 +50,10 @@ import {
   type PaneActionState,
   type WaiverCardView,
 } from "./reservation-detail-pane";
+import { Breadcrumb } from "../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/calendar/[reservationId]");
 
 /**
  * /admin/calendar/[reservationId] (task 12.11 continued, #464) — the reservation detail.
@@ -499,7 +503,7 @@ function BookingFrame({
     // and the window doesn't (as /admin/shifts, `master-detail.tsx`).
     <Shell width="6xl" fill>
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Calendar</p>
+        <Breadcrumb route="/admin/calendar/[reservationId]" />
         <h1 className="text-[22px] font-semibold leading-tight text-ink">Calendar</h1>
       </header>
 

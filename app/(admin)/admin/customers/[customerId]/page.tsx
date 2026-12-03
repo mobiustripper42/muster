@@ -14,6 +14,10 @@ import { VersionTag } from "../../../../../components/ui/version-tag";
 import { readSubject } from "../../../../lib/auth";
 import { getRepo } from "../../../../lib/repo";
 import { Card } from "../../../../../components/ui/card";
+import { Breadcrumb } from "../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/customers/[customerId]");
 
 /**
  * /admin/customers/[customerId] (task 12.12b, #465) — one contact record + booking history.
@@ -88,7 +92,7 @@ export default async function CustomerDetailPage({
       <BackLink href="/admin/customers">Customers</BackLink>
 
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Bookings / Customers / Contact</p>
+        <Breadcrumb route="/admin/customers/[customerId]" />
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-[22px] font-semibold leading-tight text-ink">{v.name}</h1>
           <span className="font-mono text-xs text-muted">{v.displayCode}</span>

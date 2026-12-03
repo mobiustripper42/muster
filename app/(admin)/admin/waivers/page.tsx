@@ -20,6 +20,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { saveSettings, saveWaiverVersion, type SettingsErr, type WaiverErr } from "./actions";
 import { Card, CardHeader } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/waivers");
 
 /**
  * /admin/waivers (Phase 18.2, issue #1116) — the waiver text guests agree to, and the module's
@@ -121,7 +125,7 @@ export default async function AdminWaivers({ searchParams }: { searchParams: Pro
     <Shell width="3xl">
       <div className="flex flex-col gap-4">
         <header>
-          <p className="text-xs text-muted">Setup / Waivers</p>
+          <Breadcrumb route="/admin/waivers" />
           <h1 className="text-[22px] font-semibold leading-tight text-ink">Waivers</h1>
         </header>
 

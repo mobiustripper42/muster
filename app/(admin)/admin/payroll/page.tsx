@@ -17,6 +17,10 @@ import { timeClockEnabled } from "../../../lib/flags";
 import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/payroll");
 
 /**
  * /admin/payroll (#347, then 13.4/#628) — what you send to payroll for a pay period.
@@ -100,7 +104,10 @@ export default async function AdminPayroll({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Payroll hours</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/payroll" />
+        <h1 className="text-xl font-semibold text-ink">Payroll hours</h1>
+      </header>
       <p className="text-sm text-muted">
         {timeClock
           ? "Punched hours for a pay period, beside the scheduled estimate. Where they disagree, the clock is what gets paid — the estimate is the cross-check."

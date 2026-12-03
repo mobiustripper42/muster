@@ -17,6 +17,9 @@ import {
 } from "./calendar-view";
 import { BookPane, type BookSearch } from "./book-pane";
 import { CalendarList } from "./calendar-list";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/calendar");
 
 /**
  * /admin/calendar (task 12.11, #464) — the Day·Grid reservation calendar: one day as a grid of
@@ -73,7 +76,6 @@ export default async function AdminCalendar({
     // window doesn't (as /admin/shifts). With nothing selected the grid has the page and it scrolls.
     <Shell width="6xl" fill={data.pending !== null}>
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Calendar</p>
         <h1 className="text-[22px] font-semibold leading-tight text-ink">Calendar</h1>
       </header>
 

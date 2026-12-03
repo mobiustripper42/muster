@@ -34,3 +34,19 @@ export function isProdDeploy(): boolean {
     (!process.env.VERCEL_ENV && process.env.NODE_ENV === "production")
   );
 }
+
+export type BuildEnvironment = "development" | "preview" | "production";
+
+/**
+ * Which build this is (issue #502) — the one home the root layout's `TITLE` and its title template
+ * both read, so the tab says dev or preview from the same answer the coloured top-edge line gives.
+ *
+ * `NODE_ENV` first: a local `next dev` is `development` whatever `VERCEL_ENV` says. Then
+ * `VERCEL_ENV`, because Vercel sets `NODE_ENV=production` on a preview too, so `NODE_ENV` alone
+ * cannot tell a preview from production. Read when called, not at import.
+ */
+export function buildEnvironment(): BuildEnvironment {
+  if (process.env.NODE_ENV === "development") return "development";
+  if (process.env.VERCEL_ENV === "preview") return "preview";
+  return "production";
+}

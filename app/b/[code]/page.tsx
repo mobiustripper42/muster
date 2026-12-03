@@ -37,6 +37,9 @@ import { cancelFromManagePage, requestBookingChange } from "./actions";
 import { loadBookingByCode, loadCancelledFigure } from "./load";
 import { Textarea } from "../../../components/ui/input";
 import { Card, Well } from "../../../components/ui/card";
+import { pageMetadata } from "../../lib/page-names";
+
+export const metadata = pageMetadata("/b/[code]");
 
 export const dynamic = "force-dynamic";
 /**

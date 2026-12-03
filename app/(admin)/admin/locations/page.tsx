@@ -16,6 +16,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { saveLocation, type LocationErr } from "./actions";
 import { Card, CardHeader } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/locations");
 
 /**
  * /admin/locations (task 12.9, DEC-123) — the Location settings twin, laid out to
@@ -93,9 +97,7 @@ export default async function AdminLocations({
 
         <header className="flex items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted">
-              Setup / Locations{selected || creating ? ` / ${title}` : ""}
-            </p>
+            <Breadcrumb route="/admin/locations" tail={selected || creating ? title : undefined} />
             <h1 className="truncate text-[22px] font-semibold leading-tight text-ink">{title}</h1>
           </div>
           {(selected || creating) && (

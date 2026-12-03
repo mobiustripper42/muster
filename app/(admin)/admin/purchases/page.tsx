@@ -26,6 +26,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { Input } from "../../../../components/ui/input";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/purchases");
 
 /**
  * /admin/purchases (task 12.12a, #465) — the order list.
@@ -155,7 +159,7 @@ export default async function AdminPurchases({
     <Shell width="3xl">
 
       <header className="flex flex-col gap-1">
-        <p className="text-xs text-muted">Bookings / Purchases</p>
+        <Breadcrumb route="/admin/purchases" />
         <h1 className="text-[22px] font-semibold leading-tight text-ink">Purchases</h1>
       </header>
 

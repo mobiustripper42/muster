@@ -10,6 +10,10 @@ import { fmt12, fmtRunWhen, IMPORT_SOURCE_LABEL } from "../../../../../lib/forma
 import { getRepo } from "../../../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../../../lib/swallowed";
 import { Card } from "../../../../../../components/ui/card";
+import { Breadcrumb } from "../../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/import/run/[id]");
 
 /**
  * Import-run detail (#128, DEC-056) — what one Xola import actually did. The
@@ -70,6 +74,7 @@ export default async function ImportRunView({
   return (
     <Shell width="2xl">
       <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/import/run/[id]" />
         <h1 className="text-xl font-semibold text-ink">Import run</h1>
         <p className="text-sm text-muted">
           {IMPORT_SOURCE_LABEL[run.source] ?? run.source} · {fmtRunWhen(run.ranAt)} · window{" "}

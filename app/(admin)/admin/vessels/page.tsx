@@ -18,6 +18,10 @@ import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { HUE_COUNT, vesselHueClass, vesselHueIndex } from "../../../lib/vessel-hue";
 import { saveVessel, type VesselErr } from "./actions";
 import { Card, CardHeader } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/vessels");
 
 /**
  * /admin/vessels (task 12.9, DEC-123) — the Vessel settings twin, laid out to
@@ -131,7 +135,7 @@ export default async function AdminVessels({
         {/* Header — breadcrumb, boat name, Save (mockup header.top). */}
         <header className="flex items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted">Setup / Vessels{selected || creating ? ` / ${title}` : ""}</p>
+            <Breadcrumb route="/admin/vessels" tail={selected || creating ? title : undefined} />
             <h1 className="flex items-center gap-2 text-[22px] font-semibold leading-tight text-ink">
               {selected && (
                 <span

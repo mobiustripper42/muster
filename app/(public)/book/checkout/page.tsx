@@ -44,6 +44,9 @@ import { CheckoutForm } from "./checkout-form";
 import { appBaseUrl } from "../../../lib/base-url";
 import { Card } from "../../../../components/ui/card";
 import { Recap } from "../../../../components/checkout/recap";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/book/checkout");
 
 export const dynamic = "force-dynamic";
 

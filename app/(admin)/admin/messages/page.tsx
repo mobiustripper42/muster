@@ -10,6 +10,10 @@ import { TENANT_ID } from "../../../lib/tenant";
 import { messagingEnabled } from "../../../lib/flags";
 import { notFound } from "next/navigation";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/messages");
 
 /**
  * Operator messaging (#118, artifact §10) — every thread the operator can read or
@@ -41,7 +45,10 @@ export default async function AdminMessages() {
 
   return (
     <Shell>
-      <h1 className="text-lg font-semibold text-ink">Messages</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/messages" />
+        <h1 className="text-lg font-semibold text-ink">Messages</h1>
+      </header>
       <section className="flex flex-col gap-2">
         {view.threads.map((t) => (
           <Card

@@ -11,6 +11,10 @@ import { readSubject } from "../../../../lib/auth";
 import { getRepo } from "../../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../../lib/swallowed";
 import { Card, CardHeader, Well } from "../../../../../components/ui/card";
+import { Breadcrumb } from "../../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/departure/[eventId]");
 
 /**
  * /admin/departure/[eventId] (Phase 18.8, issue #1122) — one departure's waivers, check-in and
@@ -68,7 +72,7 @@ export default async function DeparturePage({ params }: { params: Promise<{ even
     <Shell width="3xl">
       <div className="flex flex-col gap-4">
         <header className="flex flex-col gap-1">
-          <p className="text-xs text-muted">Departure</p>
+          <Breadcrumb route="/admin/departure/[eventId]" />
           <h1 className="text-[22px] font-semibold leading-tight text-ink">{view.heading}</h1>
           {view.cruise && <p className="text-sm text-muted">{view.cruise}</p>}
           {view.bookings.length > 0 && (

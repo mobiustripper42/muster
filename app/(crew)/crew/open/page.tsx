@@ -24,6 +24,9 @@ import { Field } from "../../../../components/ui/field";
 import { Input } from "../../../../components/ui/input";
 import { chipLook } from "../../../../components/ui/choice";
 import { Card } from "../../../../components/ui/card";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/crew/open");
 
 /**
  * /crew/open (SPEC §2.7.1, DEC-074) — the crew-facing PULL surface, the 4th crew

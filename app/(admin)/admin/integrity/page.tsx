@@ -13,6 +13,10 @@ import {
   type CountedAboveRow,
 } from "@core/checkin/departure.js";
 import { Card } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/integrity");
 
 /**
  * /admin/integrity (#501) — the detective control the no-FK schema is predicated on.
@@ -69,7 +73,10 @@ export default async function AdminIntegrity({
 
   return (
     <Shell width="3xl">
-      <h1 className="text-xl font-semibold text-ink">Referential integrity</h1>
+      <header className="flex flex-col gap-1">
+        <Breadcrumb route="/admin/integrity" />
+        <h1 className="text-xl font-semibold text-ink">Referential integrity</h1>
+      </header>
 
       <p className="text-sm text-muted">
         Walks the structural spine and reports every reference pointing at a row

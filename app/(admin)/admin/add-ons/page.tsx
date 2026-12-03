@@ -17,6 +17,10 @@ import { getRepo } from "../../../lib/repo";
 import { ADMIN_LOG_HINT, logSwallowed } from "../../../lib/swallowed";
 import { saveAddOn, type AddOnErr } from "./actions";
 import { Card, CardHeader } from "../../../../components/ui/card";
+import { Breadcrumb } from "../../../../components/admin/breadcrumb";
+import { pageMetadata } from "../../../lib/page-names";
+
+export const metadata = pageMetadata("/admin/add-ons");
 
 /**
  * /admin/add-ons (#491, DEC-123) — the Add-on settings twin, matching the Vessel/Location
@@ -97,9 +101,7 @@ export default async function AdminAddOns({
 
         <header className="flex items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted">
-              Setup / Add-ons{selected || creating ? ` / ${title}` : ""}
-            </p>
+            <Breadcrumb route="/admin/add-ons" tail={selected || creating ? title : undefined} />
             <h1 className="truncate text-[22px] font-semibold leading-tight text-ink">{title}</h1>
           </div>
           {(selected || creating) && (

@@ -94,6 +94,6 @@ Phase N materialized.
 Created issues: issue #N1, issue #N2, … (count: X)
 Total points: Y
 
-Next: pick the first issue and cut a branch — `git checkout -b task/N.X-description`
+Next: pick the first issue and cut a branch — `git fetch origin <base> && git checkout -b task/N.X-description origin/<base>`, where `<base>` is what `node .claude/skills/kill-this/base.mjs` prints
 At phase end, run `/retro`.
 ```

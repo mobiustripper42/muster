@@ -65,7 +65,17 @@ Build the PR title from the issue the PR closes, never from a commit: `SUBJECT=$
 
 ## Step 3 — Code review, in the background
 
-**Every branch diff in this skill is against `origin/main`, fetched first** — `git fetch origin main`, once, here, and three-dot, so it starts at the branch point. Local `main` can sit behind it, and a diff against a stale `main` carries other people's merged work into the checks without saying so (observed in Haul). Where a project's trunk is not `main` (Step 4), read that name for `main` throughout.
+**First, set `BASE` and `PARENT_PR`, once, here:**
+
+```
+BASE=$(node .claude/skills/kill-this/base.mjs --contained)
+git fetch origin "$BASE"
+[ "$BASE" != main ] && PARENT_PR=$(gh pr view "$BASE" --json number -q .number)
+```
+
+`base.mjs` prints the newest open pull request this branch was cut from, or `main` when there is none. If it exits non-zero, stop and print its stderr: it does not guess. **`BASE` is never `production`** — a deploy pointer is not a pull request base; if the script prints it, stop. `PARENT_PR` is used twice below, for Step 3.6's receipt row and Step 4.2's Summary line.
+
+**Every branch diff in this skill is against `origin/$BASE`, fetched first** and three-dot, so it starts at the branch point. A local branch can sit behind it, and a diff against a stale one carries other people's merged work into the checks without saying so (observed in Haul). Against `origin/main` on a stacked task, the diff would also carry the parent's commits and hand every reviewer the parent's work again.
 
 Do Step 3.4's screen check and Step 3.5's trigger check **first**: each is a property of the diff and needs no review to answer. Then start every review this PR gets **in one message, each as a background agent** (`run_in_background: true`):
 
@@ -85,13 +95,13 @@ When addressing review findings before opening the PR: Read every file before ed
 
 ### Step 3.4 — Screen check (does this PR want `@ui-reviewer`?)
 
-Get the project's UI rules from `.claude/ui-context.md` **with the Read tool**. **Absent:** no UI review; Step 3.6's row says why. Otherwise match its definition of a screen file against the branch diff (`git diff $(git merge-base HEAD origin/main)...HEAD --name-only`). **No match:** no UI review. **A match:** list the routes the changed files reach, by its route rule, and start `@ui-reviewer` on them in Step 3.
+Get the project's UI rules from `.claude/ui-context.md` **with the Read tool**. **Absent:** no UI review; Step 3.6's row says why. Otherwise match its definition of a screen file against the branch diff (`git diff origin/$BASE...HEAD --name-only`). **No match:** no UI review. **A match:** list the routes the changed files reach, by its route rule, and start `@ui-reviewer` on them in Step 3.
 
 The scope is the screens this task touched, in the languages `ui-context.md` names for review (the project's default language when it names none). Reviewing every screen is an audit the operator asks for, never a step of a skill (DEC-J035).
 
 ### Step 3.5 — High-blast-radius check (does this PR want `/security-review`?)
 
-Get the project's trigger table from `.claude/CLAUDE-context.md` under `## Blast-Radius Triggers` **with the Read tool** — never a `sed`/`grep` one-liner. Then match the table against the branch diff (`git diff $(git merge-base HEAD origin/main)...HEAD --name-only`). If that section is absent, fall back to the five generic triggers below.
+Get the project's trigger table from `.claude/CLAUDE-context.md` under `## Blast-Radius Triggers` **with the Read tool** — never a `sed`/`grep` one-liner. Then match the table against the branch diff (`git diff origin/$BASE...HEAD --name-only`). If that section is absent, fall back to the five generic triggers below.
 
 | Trigger | What to match |
 |---|---|
@@ -124,6 +134,8 @@ If none hit, run nothing extra. Docs, jig, agent/skill files, dev tooling, and s
 
 ```
 Review passes:
+  base               — <branch>: newest open PR this branch was cut from (PR #<n>)
+  base               — main: no open PR this branch was cut from                  ← with none
   ✓ @code-review       — <N> findings: <one-line verdict>
   ✓ /security-review   — <N> findings: <one-line verdict>      ← only when a trigger hit
   ⊘ /security-review   — not run (no blast-radius trigger)     ← otherwise
@@ -142,11 +154,7 @@ A route `@ui-reviewer` could not reach stays on its row as not reached, so a par
 
 ## Step 4 — Open the PR
 
-Resolve base branch — always the project's active trunk:
-```
-BASE=main
-```
-`main` is the active trunk in every project. A `production` branch, if the project has one, is a downstream deploy pointer advanced by `/promote-production` — it is **never** a PR base. (If a project's default branch isn't `main`, set `BASE` to that; the steady state is `main`.)
+The pull request's base is `$BASE`, set at the start of Step 3 and never changed here. A `production` branch, if the project has one, is a downstream deploy pointer advanced by `/promote-production` — it is **never** a PR base.
 
 ### Step 4.0 — Resolve existing PR state for this branch
 
@@ -161,7 +169,7 @@ Set `EXISTING_PR_STATE` to one of `OPEN`, `MERGED`, `CLOSED`, `NONE`. Method 1 =
 Compose `BODY`:
 
 **## Summary**
-One-line description. On a stacked branch — one cut from another task branch, not from `main` — a second line: `Stacked on PR #<parent>, merge that first.` — against `main` its diff shows the parent's commits too.
+One-line description. When `BASE` is not `main`, a second line: `Stacked on PR #<PARENT_PR>, merge that first.`
 
 **## Files changed**
 Bulleted list from `git diff --name-only origin/$BASE...HEAD`.

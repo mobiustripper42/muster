@@ -34,6 +34,7 @@
 import {
   type ChannelPort,
   type OutboundMessage,
+  type Recipient,
   requireCrewId,
   type SendResult,
 } from "../ports/channel.js";
@@ -45,7 +46,21 @@ import {
   BOOKING_CODE_LENGTH,
 } from "../reservations/booking-code.js";
 
+/** A text the channel wrote instead of sending (issue #1315). */
+export interface WrittenText {
+  kind: string;
+  to: Recipient;
+  text: string;
+  at: string;
+}
+
 export interface LogChannelOptions {
+  /**
+   * Handed each text this channel writes (issue #1315): the same body-and-link text the sink's line
+   * carries, after {@link redactBookingCodes}, so a copy kept for the texts page never holds a
+   * credential the line does not. `at` is the channel's own clock.
+   */
+  record?: (text: WrittenText) => void;
   /** The externally-reachable origin links are built on. Must be a trusted config value. */
   linkBase: string;
   /** Injected clock — defaults to the wall clock. */
@@ -94,12 +109,14 @@ export class LogChannel implements ChannelPort, NoticePort, NotificationPort {
   readonly #now: () => Date;
   readonly #sink: (line: string) => void;
   readonly #revealBookingCodes: boolean;
+  readonly #record: ((text: WrittenText) => void) | undefined;
 
   constructor(options: LogChannelOptions) {
     this.#linkBase = stripTrailingSlashes(options.linkBase);
     this.#now = options.now ?? (() => new Date());
     this.#sink = options.sink ?? ((line) => console.error(line));
     this.#revealBookingCodes = options.revealBookingCodes ?? false;
+    this.#record = options.record;
   }
 
   async send(
@@ -137,9 +154,9 @@ export class LogChannel implements ChannelPort, NoticePort, NotificationPort {
 
     const who = message.to.crewMemberId ?? message.to.email ?? "unknown recipient";
     const phone = message.to.phone ?? "no phone on file";
-    this.#sink(
-      `[channel:${kind}] NOT SENT — no channel configured. to=${who} / ${phone}\n${redactBookingCodes(line, this.#revealBookingCodes)}`,
-    );
+    const text = redactBookingCodes(line, this.#revealBookingCodes);
+    this.#sink(`[channel:${kind}] NOT SENT — no channel configured. to=${who} / ${phone}\n${text}`);
+    this.#record?.({ kind, to: message.to, text, at: now.toISOString() });
 
     // `deliveredAt` is when the LINE was written, and the `ref` says so in words —
     // nothing downstream should be able to mistake this for a transmission. `loggedOnly` is the

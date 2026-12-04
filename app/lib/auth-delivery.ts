@@ -1,6 +1,8 @@
 import { EmailChannel } from "@core/adapters/email-channel.js";
 import { asId } from "@core/domain/ids.js";
 import { isProdDeploy } from "./flags";
+import { keepText } from "./kept-texts";
+import { textsPageOpen } from "./sms";
 
 /**
  * Login-code delivery seam (DEC-081) — server-only (no client import).
@@ -60,6 +62,15 @@ export function echoLoginCodeForDev(d: LoginCodeDelivery): void {
   if (isProdDeploy()) return;
   console.log(`[login-code] → ${d.name} <${d.email}>: ${d.code}`);
   lastCodeByEmail.set(d.email.trim().toLowerCase(), d.code);
+  // The texts page shows the code too (issue #1315), in the one list, marked as an email.
+  if (textsPageOpen()) {
+    keepText({
+      kind: "sign_in_code",
+      to: { crewMemberId: asId<"CrewMemberId">(d.crewMemberId), email: d.email },
+      text: `Your Muster sign-in code is ${d.code}.`,
+      at: new Date().toISOString(),
+    });
+  }
 }
 
 /** Non-prod: drop an email's echoed code as a request for it starts — every email typed, on the

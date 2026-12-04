@@ -176,10 +176,12 @@ describe("demoPlan's people are invented", () => {
     expect(plan.crew.map((c) => c.email)).toContain(plan.admin.email);
   });
 
-  it("AC8: no crew id or name repeats one the standard dev world writes", () => {
+  it("AC8: no crew id or first name repeats one the standard dev world writes", () => {
     expect(plan.crew.length).toBeGreaterThan(0);
     expect(plan.crew.filter((c) => STANDARD_CREW_IDS.has(String(c.id)))).toEqual([]);
-    expect(plan.crew.filter((c) => STANDARD_CREW_NAMES.has(c.name.trim().toLowerCase()))).toEqual([]);
+    // The standard world's crew go by one name each, so a demo crew member's first name is the clash.
+    const firstName = (name: string) => name.trim().split(/\s+/)[0]!.toLowerCase();
+    expect(plan.crew.filter((c) => STANDARD_CREW_NAMES.has(firstName(c.name)))).toEqual([]);
   });
 });
 
@@ -394,13 +396,19 @@ describe("loadDemoWeek on an empty repository, on a Monday at 10:00", () => {
 
   // ── AC8, through the load ──
 
-  it("AC8: the crew loaded are the plan's crew, and every customer loaded has an invented phone", async () => {
+  it("AC8: the crew loaded are the plan's crew, every customer loaded has an invented phone, and every signer's email is invented", async () => {
     const crew = await repo.listCrewMembers();
     expect(crew.length).toBeGreaterThan(0);
     expect(crew.map((c) => String(c.id)).sort()).toEqual(plan.crew.map((c) => String(c.id)).sort());
     const customers = await repo.listCustomers();
     expect(customers.length).toBeGreaterThan(0);
     expect(customers.filter((c) => !isFictionalPhone(c.phoneE164))).toEqual([]);
+
+    const booked = (await repo.listReservationsForEvent(week.todayEventId)).filter((r) => r.status === "booked");
+    expect(booked).toHaveLength(1);
+    const withEmail = (await repo.listGuestsForReservation(booked[0]!.id)).filter((g) => g.email !== undefined);
+    expect(withEmail.length).toBeGreaterThan(0);
+    expect(withEmail.filter((g) => !g.email!.endsWith("@example.com"))).toEqual([]);
   });
 });
 

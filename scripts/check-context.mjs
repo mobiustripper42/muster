@@ -426,6 +426,41 @@ export function checkSections(sources) {
   return failures
 }
 
+/**
+ * A whole backticked span that cites a file by line: `name.ext:N`, `name.ext:N-M` or
+ * `name.ext:N,M`. A line number goes stale the moment a line is added above it, and `resolves()`
+ * strips the `:N` and asks only whether the file exists, so nothing noticed (Haul issue 301 found
+ * eight).
+ *
+ * Anchored to the whole span and needing a `.ext` before the colon, with the extension starting
+ * with a letter, so `12:30`, `localhost:3000`, `127.0.0.1:54321`, `1.85:1` and a plain path stay
+ * quiet. No `/` is required: `keep-tape.mjs:56` drifts the same way. No `g` flag, so `.match` and
+ * `.test` carry no `lastIndex` between calls.
+ */
+export const LINE_CITATION = /^[^\s`]*\.[A-Za-z][A-Za-z0-9]*:\d+(?:[-,]\d+)*$/
+
+/**
+ * A separate pass beside the § check, and NOT gated on `isClaim`: a placeholder path
+ * (`<jig>/scripts/keep-tape.mjs:56`), another repo's path and a bare filename are all skipped by
+ * the path check, and all drift the same way. The path check is unchanged, so a dead path cited by
+ * line gets both messages.
+ */
+export function checkLineNumbers(sources) {
+  const failures = []
+  for (const { path: doc, text } of sources) {
+    if (text === null) continue // `check` already reports a missing document
+    text.split('\n').forEach((line, i) => {
+      for (const m of line.matchAll(PATHISH)) {
+        if (LINE_CITATION.test(m[1]))
+          failures.push(
+            `${doc}:${i + 1} — cites \`${m[1]}\` by line number, which goes stale when a line is added above it; cite a § heading or a symbol name instead`
+          )
+      }
+    })
+  }
+  return failures
+}
+
 export function check(sources) {
   const failures = []
   const docs =
@@ -448,16 +483,18 @@ export function check(sources) {
       }
     })
   }
-  return [...failures, ...checkSections(docs)]
+  return [...failures, ...checkSections(docs), ...checkLineNumbers(docs)]
 }
 
 if (process.argv[1]?.endsWith('check-context.mjs')) {
   const failures = check()
   if (failures.length) {
-    console.error(`✗ context docs — ${failures.length} dead reference${failures.length === 1 ? '' : 's'}:\n`)
+    console.error(`✗ context docs — ${failures.length} reference${failures.length === 1 ? '' : 's'} to fix:\n`)
     for (const f of failures) console.error(`  ${f}`)
     console.error('')
     process.exit(1)
   }
-  console.log(`✓ context docs — every path, glob and § section cited in ${DOCS.join(' + ')} resolves${trustNote()}`)
+  console.log(
+    `✓ context docs — every path, glob and § section cited in ${DOCS.join(' + ')} resolves, and none cites a line number${trustNote()}`
+  )
 }

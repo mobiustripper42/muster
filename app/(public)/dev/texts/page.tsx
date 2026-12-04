@@ -60,7 +60,8 @@ export default async function TextsPage({
   const notice = checkNotice(sp.check, sp.at);
 
   const names = new Map((await getRepo().listCrewMembers()).map((c) => [String(c.id), c.name]));
-  // Keyed by place in the oldest-first list, so a new text does not renumber the ones already drawn.
+  // Keyed by place in the oldest-first list, so a new text does not renumber the ones already drawn
+  // until the list is full; from then on each new text shifts every key by one. A bubble holds no state.
   const texts = keptTexts().map((t, n) => ({ t, n })).reverse();
 
   return (

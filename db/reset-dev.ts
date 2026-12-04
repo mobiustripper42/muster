@@ -55,7 +55,7 @@ const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "db", "postgres"
 const DEFAULT_SEEDS = ["fleet", "crew", "reservation", "xola", "atrisk"] as const;
 
 /** seed name → npm script. Keep in sync with package.json's `db:seed:*`. */
-const SEEDS: Record<string, string> = {
+export const SEEDS: Record<string, string> = {
   fleet: "db:seed:fleet",
   crew: "db:seed:crew",
   atrisk: "db:seed:atrisk",
@@ -69,6 +69,8 @@ const SEEDS: Record<string, string> = {
   concurrent: "db:seed:concurrent",
   completion: "db:seed:completion",
   "losing-asks": "db:seed:losing-asks",
+  // The demo week (issue #1316). Runs alone on the emptied database and stays out of the default set.
+  demo: "db:seed:demo",
 };
 
 /**
@@ -76,7 +78,7 @@ const SEEDS: Record<string, string> = {
  * `Date.now()` and cannot be pinned, so telling someone to set the variable for one of those is
  * advice that silently does nothing.
  */
-const HONOURS_SEED_TODAY = new Set(["reservation", "xola", "concurrent"]);
+const HONOURS_SEED_TODAY = new Set(["reservation", "xola", "concurrent", "demo"]);
 
 /**
  * ORDER MATTERS for some of these, and it is enforced by exit codes rather than declared:

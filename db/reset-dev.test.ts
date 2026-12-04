@@ -3,8 +3,9 @@
  * thing worth unit-testing is what it REFUSES — a guard that's wrong once is worse than no
  * guard, because it's trusted.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseSeeds, resolveTarget } from "./reset-dev.js";
+import { parseSeeds, resolveTarget, SEEDS } from "./reset-dev.js";
 
 const local = (db: string) => `postgres://muster:muster@localhost:5432/${db}`;
 
@@ -94,5 +95,22 @@ describe("parseSeeds", () => {
 
   it("--no-seed still wins", () => {
     expect(parseSeeds(["--no-seed", "--seeds=fleet"])).toEqual([]);
+  });
+});
+
+/**
+ * The demo week (issue #1316) is one more named seed, so the reset's own guard refuses a database
+ * that isn't local and the reset does the emptying. It runs alone, so it stays out of the default.
+ */
+describe("the demo seed", () => {
+  it("AC1: --seeds demo is accepted, runs db:seed:demo, and is not in the default set", () => {
+    expect(SEEDS.demo).toBe("db:seed:demo");
+    expect(parseSeeds(["--seeds", "demo"])).toEqual(["demo"]);
+    // The reset runs `npm run <script>`, so a mapping to a script package.json lacks fails at reset time.
+    const pkg = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ) as { scripts: Record<string, string> };
+    expect(pkg.scripts).toHaveProperty("db:seed:demo");
+    expect(parseSeeds([])).not.toContain("demo");
   });
 });

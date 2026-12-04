@@ -55,7 +55,7 @@ try {
   console.log(`  bookings      ${plan.bookings.length}`);
   console.log(`  admin         ${week.adminEmail}   (sign in at /crew with a code, then switch to admin)`);
   console.log(`  open shift    ${week.openShiftId}`);
-  console.log(`  Brew boat's booking page   ${week.brewBookHref}`);
+  console.log(`  Brew boat's booking page   ${process.env.APP_BASE_URL || "http://localhost:3000"}${week.brewBookHref}`);
   console.log("");
   console.log("The script is docs/DEMO.md.");
 } finally {

@@ -44,6 +44,7 @@
     "db:seed:concurrent": "tsx db/seed-concurrent-dev.ts",
     "db:seed:completion": "tsx db/seed-completion-dev.ts",
     "db:seed:losing-asks": "tsx db/seed-losing-asks-dev.ts",
+    "db:seed:demo": "tsx db/seed-demo.ts",
     "db:seed:timeclock": "tsx db/seed-timeclock-dev.ts",
     "db:doorbell": "tsx db/doorbell-dev.ts",
     "db:reset:dev": "tsx db/reset-dev.ts",

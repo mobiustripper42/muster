@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeSmsChannel } from "./sms";
+import { keptTexts } from "./kept-texts";
+import { makeSmsChannel, textsPageOpen } from "./sms";
 
 /**
  * The one construction every SMS send site uses (#955).
@@ -107,5 +109,71 @@ describe("makeSmsChannel", () => {
     const { channel, live } = makeSmsChannel(BASE);
     expect(channel).toBeTruthy();
     expect(live).toBe(false);
+  });
+});
+
+/**
+ * The texts page's gate and its list (issue #1315). `textsPageOpen()` owns the gate's cases; the
+ * channel gets one open case and one closed case. The list is never reset (it lives on
+ * `globalThis`), so a test finds its own entry by a body no other test sends.
+ */
+describe("textsPageOpen", () => {
+  it("AC7: is true off production with Twilio unset", () => {
+    expect(textsPageOpen()).toBe(true);
+  });
+
+  it("AC7: is false on a production deploy", () => {
+    // Passes against the stub; its partner is the open case above.
+    process.env.VERCEL_ENV = "production";
+    expect(textsPageOpen()).toBe(false);
+  });
+
+  it("AC7: is false with Twilio set", () => {
+    // Passes against the stub; its partner is the open case above.
+    process.env.TWILIO_ACCOUNT_SID = "AC_test";
+    process.env.TWILIO_AUTH_TOKEN = "tok_test";
+    process.env.TWILIO_FROM = "+15555550000";
+    expect(textsPageOpen()).toBe(false);
+  });
+
+  it("AC7: is true with Twilio half set, which is Twilio not set", () => {
+    process.env.TWILIO_ACCOUNT_SID = "AC_test";
+    expect(textsPageOpen()).toBe(true);
+  });
+});
+
+describe("makeSmsChannel and the kept texts", () => {
+  const T0 = new Date("2026-12-04T19:14:00.000Z");
+  const keptWith = (marker: string) => keptTexts().filter((t) => t.text.includes(marker));
+
+  it("AC1: with the page open, a text sent through its channel is kept once", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const marker = `sms-kept-${randomUUID()}`;
+    const to = { email: "mary@x.io", phone: "+15555550199" };
+    try {
+      const { channel } = makeSmsChannel(BASE, () => T0);
+      await channel.send({ to, kind: "receipt", body: `Your trip ${marker}` });
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    const kept = keptWith(marker);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ kind: "receipt", to, at: T0.toISOString() });
+  });
+
+  it("AC7: on a production deploy, a text sent through its channel is not kept", async () => {
+    // Passes against the stub; its partner is the AC1 test above.
+    process.env.VERCEL_ENV = "production";
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const marker = `sms-prod-${randomUUID()}`;
+    try {
+      const { channel } = makeSmsChannel(BASE, () => T0);
+      await channel.send({ to: { phone: "+15555550199" }, kind: "receipt", body: `Your trip ${marker}` });
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(keptWith(marker)).toEqual([]);
   });
 });

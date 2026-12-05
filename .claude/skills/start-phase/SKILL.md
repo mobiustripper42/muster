@@ -25,6 +25,7 @@ Run these checks; abort with a clear message if any fail:
   - `phase:0` through `phase:9` (or just the one for this phase)
   - `points:1`, `points:2`, `points:3`, `points:5`, `points:8`
   - `blocked`
+  - `deploy` — hosting, launch and setup work that waits on people outside the dev loop. Code is the default and carries no tag; the operator tags deploy issues by hand. `/retro` uses it to split the phase's days into dev and waiting on deploy.
   - Use distinguishable colors. Skip silently if a label already exists.
 
 ## Step 2 — Parse phase tasks from PROJECT_PLAN.md

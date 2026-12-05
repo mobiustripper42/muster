@@ -59,6 +59,7 @@ gh issue list --label "phase:<N>" --state closed --json number,createdAt,closedA
 - `points` = Σ of each closed issue's `points:M` label. An issue with **no** `points:` label is skipped and listed in the retro so it is visible — never guess a value.
 - `planned` = Σ of the phase's original estimates in PROJECT_PLAN.md.
 - `phase_start_iso` = the first `createdAt`; `phase_end_iso` = the last `closedAt`. `days` = the gap between them, in days.
+- `dev_end_iso` = the last `closedAt` among the closed issues **without** the `deploy` label. `dev_days` = `phase_start_iso` to `dev_end_iso`, in days; `waiting_days` = `days` − `dev_days`, so the two always sum to `days`. `deploy` marks hosting, launch and setup work that waits on people outside the dev loop; the operator tags it by hand, and an untagged deploy issue counts as code, which skews the split but breaks nothing. **No closed `deploy` issue in the phase: no split** — `days` prints alone, as before. A deploy issue that closed before the last code issue gives `0 waiting`, which is a true result and prints.
 - `re_estimated` = tasks whose points changed between original estimate and final. `net_drift` = Σ final − Σ original; positive means tasks ran bigger than pointed.
 - `window_start_iso` = the last `closedAt` among phase `<N-1>`'s closed issues; for Phase 1, or when phase `<N-1>` has no closed issues, `phase_start_iso`. Starting at the first issue's `createdAt` instead dropped every pull request merged between the last phase's close and this phase's first issue (observed in Haul) — work done in the gap belongs to no phase otherwise.
   ```
@@ -77,6 +78,8 @@ The numbers line, used in Steps 6, 7 and 10:
 **Numbers:** <points> / <planned> pts · <days> days · <re_estimated> re-estimated, drift <±net_drift> · <prs> PRs
 ```
 
+With a closed `deploy` issue in the phase, `<days> days` becomes `<days> days (<dev_days> dev, <waiting_days> waiting on deploy)`.
+
 ## Step 3 — Update PROJECT_PLAN.md
 
 Mark all closed phase tasks `[x]`. For each row:
@@ -92,6 +95,8 @@ Append one row to the phase table:
 |-------|--------|--------|------|--------------|-----------|
 | N     | <date> | <points> / <planned> | <days> | <K> | <±D> |
 ```
+
+With a closed `deploy` issue in the phase, the Days cell carries the same split, `<days> (<dev_days> dev, <waiting_days> waiting on deploy)`; the header does not change.
 
 **Don't rewrite history.** A table written under an older model keeps its header and its rows; put `—` in any column this skill no longer computes (Throughput, Wall, h/pt) and fill the rest.
 

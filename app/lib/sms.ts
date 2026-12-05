@@ -1,6 +1,7 @@
 import { TwilioChannel } from "@core/adapters/twilio-channel.js";
 import { LogChannel } from "@core/adapters/log-channel.js";
 import { isProdDeploy } from "./flags";
+import { keepText } from "./kept-texts";
 
 /**
  * The channel when Twilio is not configured (#934). It logs the message it would have
@@ -26,6 +27,8 @@ function logChannel(linkBase: string, now?: () => Date): LogChannel {
     // dev, where the log is a terminal you are watching; redacted in prod, where it is a
     // stream that log-read access alone can reach. Same rule as `auth-delivery.ts:58`.
     revealBookingCodes: !prod,
+    // The texts page's copy (issue #1315), kept only while the page is open.
+    ...(textsPageOpen() ? { record: keepText } : {}),
   });
 }
 
@@ -69,6 +72,15 @@ export function readTwilioEnv(): TwilioEnv | null {
     );
   }
   return null;
+}
+
+/**
+ * Is the texts page open (issue #1315): not a production deploy, and Twilio not set. The one answer
+ * the page, its button and everything that keeps a text ask. With Twilio set the button would send
+ * real texts to the seeded phone numbers while the page stayed empty, so the page closes too.
+ */
+export function textsPageOpen(): boolean {
+  return !isProdDeploy() && readTwilioEnv() === null;
 }
 
 /**

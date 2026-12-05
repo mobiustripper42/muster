@@ -3,7 +3,7 @@ import { asId } from "../domain/ids.js";
 import type { OutboundMessage } from "../ports/channel.js";
 import type { AssignmentNotice } from "../ports/notice.js";
 import type { NotificationMessage } from "../ports/notification.js";
-import { LogChannel } from "./log-channel.js";
+import { LogChannel, type WrittenText } from "./log-channel.js";
 
 /**
  * The replacement for the three outbox adapters (#934).
@@ -198,5 +198,80 @@ describe("LogChannel", () => {
     const lines: string[] = [];
     await chan(lines).send({ ...ask(), to: { crewMemberId: CREW } });
     expect(lines[0]).toContain("no phone on file");
+  });
+});
+
+/**
+ * The texts page's copy of each written text (issue #1315). `record` is handed the same body and
+ * link the sink's line carries, after redaction, and the time the channel wrote it. This is the one
+ * layer that owns the text's shape; `app/lib/sms.test.ts` only checks that a send lands in the list.
+ */
+describe("LogChannel — record (issue #1315)", () => {
+  const recording = (opts: { revealBookingCodes?: boolean } = {}) => {
+    const lines: string[] = [];
+    const recorded: WrittenText[] = [];
+    const c = new LogChannel({
+      linkBase: "https://x.test/",
+      now: () => T0,
+      sink: (l) => lines.push(l),
+      record: (t) => recorded.push(t),
+      ...opts,
+    });
+    return { c, lines, recorded };
+  };
+
+  it("AC1: an ask is recorded once, with its kind, its to, its at, and the body and link its line carries", async () => {
+    const { c, lines, recorded } = recording({ revealBookingCodes: true });
+    await c.send(ask());
+
+    const text = `${ask().body}\nhttps://x.test/crew`;
+    expect(recorded).toEqual([{ kind: "ask", to: ask().to, text, at: T0.toISOString() }]);
+    expect(lines[0]!.endsWith(`\n${text}`)).toBe(true);
+  });
+
+  it("AC1: a notice and a ring are recorded with the channel's own kinds and links", async () => {
+    const { c, recorded } = recording({ revealBookingCodes: true });
+    await c.send(notice());
+    await c.send(ring());
+
+    expect(recorded).toEqual([
+      { kind: "notice:added", to: notice().to, text: `${notice().body}\nhttps://x.test/crew`, at: T0.toISOString() },
+      {
+        kind: "ring",
+        to: ring().to,
+        text: `${ring().body}\nhttps://x.test/crew/threads/thread-1`,
+        at: T0.toISOString(),
+      },
+    ]);
+  });
+
+  it("AC1: a guest's text with a composed link is recorded as body then link", async () => {
+    const { c, recorded } = recording({ revealBookingCodes: true });
+    const msg: OutboundMessage = {
+      to: { phone: "+15555550199" },
+      kind: "booking_request",
+      body: "A booking needs you.",
+      link: "https://x.test/admin/calendar",
+    };
+    await c.send(msg);
+
+    expect(recorded).toEqual([
+      {
+        kind: "booking_request",
+        to: msg.to,
+        text: "A booking needs you.\nhttps://x.test/admin/calendar",
+        at: T0.toISOString(),
+      },
+    ]);
+  });
+
+  it("AC1: the recorded text is the redacted one when booking codes are not revealed", async () => {
+    const { c, lines, recorded } = recording();
+    await c.send(receipt(CODE));
+
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.text).not.toContain(CODE);
+    expect(recorded[0]!.text).toBe("Your trip is confirmed. Manage it here: https://x.test/b/<redacted>");
+    expect(lines[0]!.endsWith(`\n${recorded[0]!.text}`)).toBe(true);
   });
 });

@@ -92,6 +92,9 @@ export const PAGE_NAMES: Readonly<Record<string, string | null>> = {
   "/b/[code]/party": "Your party",
   "/b/find": "Find your booking",
   "/w/[code]": "Your trip",
+
+  // Dev only (issue #1315): the texts Muster would have sent, for a demo.
+  "/dev/texts": "Texts",
 };
 
 /** Which part of the app a route belongs to. */
